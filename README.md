@@ -1,0 +1,1 @@
+# qayda-baramyz
