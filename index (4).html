@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b35"><title>Қайда барамыз? — Шымкент</title>
+<style>
+:root{--green:#123b35;--mint:#e7f2ed;--ink:#17211f;--muted:#66736f;--line:#e5ebe8;--orange:#e69b42}*{box-sizing:border-box}body{margin:0;background:#f6f8f7;color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}.wrap{max-width:980px;margin:auto;padding:18px}.top{background:var(--green);color:white;padding:24px 0 30px}.brand{font-size:13px;letter-spacing:.08em;opacity:.8}.hero{font-size:30px;font-weight:800;margin:10px 0 5px}.sub{opacity:.82;margin:0 0 18px}.search{display:flex;gap:8px}.search input{flex:1;min-width:0;padding:14px 15px;border:0;border-radius:12px;font-size:16px}.search button{border:0;border-radius:12px;padding:0 18px;background:var(--orange);font-weight:700;color:#24190b}.section{margin:22px 0}.section h2{font-size:20px;margin:0 0 12px}.chips{display:flex;gap:8px;overflow:auto;padding-bottom:5px}.chip{white-space:nowrap;border:1px solid var(--line);background:white;border-radius:999px;padding:9px 13px;color:var(--ink)}.chip.active{background:var(--green);color:white;border-color:var(--green)}.meta{color:var(--muted);font-size:13px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:16px}.card h3{margin:0 0 7px;font-size:18px}.tag{display:inline-block;background:var(--mint);color:var(--green);font-size:12px;padding:5px 9px;border-radius:999px;margin-bottom:9px}.desc{color:#43504b;line-height:1.45;margin:0 0 12px}.address{font-size:13px;color:var(--muted);margin:8px 0}.phone{color:var(--green);font-weight:650;text-decoration:none}.notice{background:white;border:1px solid var(--line);padding:14px;border-radius:12px;color:var(--muted)}footer{padding:25px 0;color:var(--muted);font-size:12px}button{cursor:pointer} @media(max-width:520px){.wrap{padding:14px}.hero{font-size:26px}.search{flex-direction:column}.search button{padding:13px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><div class="brand">ШЫМКЕНТ · ҚАЗАҚСТАН</div><div class="hero">Қайда барамыз?</div><p class="sub">Қаладағы орындар мен қызметтер — бір жерден.</p><div class="search"><input id="q" placeholder="Мысалы: кафе, сауна, стоматология…" aria-label="Поиск"><button id="searchBtn">Найти</button></div></div></header>
+<main class="wrap"><section class="section"><h2>Категории</h2><div id="categories" class="chips"><span class="meta">Загружаем категории…</span></div></section><section class="section"><h2>Места и услуги</h2><p id="status" class="meta">Подключаемся к базе данных…</p><div id="cards" class="cards"></div></section><section class="section" style="background:white;border:1px solid #e5ebe8;border-radius:16px;padding:16px;margin-top:28px">
+<h2>Кабинет предпринимателя</h2>
+<p class="meta">Зарегистрируйтесь или войдите, чтобы добавить организацию. Новые карточки отправляются на проверку.</p>
+<div id="authArea" style="display:flex;gap:8px;flex-wrap:wrap">
+<input id="email" type="email" placeholder="Электронная почта" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px;flex:1;min-width:180px">
+<input id="password" type="password" placeholder="Пароль (не менее 6 символов)" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px;flex:1;min-width:180px">
+<button id="signUp" class="chip">Регистрация</button><button id="signIn" class="chip">Войти</button></div>
+<p id="authStatus" class="meta" aria-live="polite"></p>
+<div id="signedArea" style="display:none"><p id="signedEmail" class="meta"></p><button id="signOut" class="chip">Выйти</button>
+<div id="adminArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff">
+<h3 id="adminTitle" style="margin:0 0 8px">Панель администратора</h3>
+<p id="adminMessage" class="meta" style="margin:0"></p>
+</div>
+<form id="businessForm" style="margin-top:16px;display:grid;gap:10px">
+<h3>Добавить организацию</h3>
+<input id="bizName" required maxlength="120" placeholder="Название организации *" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">
+<select id="bizCategory" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><option value="">Выберите категорию *</option></select>
+<textarea id="bizDescription" maxlength="1500" placeholder="Описание" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"></textarea>
+<input id="bizPhone" type="tel" placeholder="Телефон" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">
+<input id="bizCity" required value="Шымкент" placeholder="Город *" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">
+<input id="bizAddress" required maxlength="250" placeholder="Адрес *" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">
+<button class="chip active" type="submit" id="submitBusiness">Отправить на проверку</button><p id="formStatus" class="meta" aria-live="polite"></p>
+</form></div></section>
+<footer>Қайда барамыз? · Первый этап каталога. Информация появится здесь после добавления и подтверждения организаций.</footer></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+// Публичные настройки подключения сайта к Supabase.
+// Здесь допустим только Publishable key (sb_publishable_...) или старый anon key.
+window.QAYDA_CONFIG = {
+  url: 'https://vglkbhhkaounzjgawtvt.supabase.co',
+  anonKey: 'sb_publishable_jDAmWAfGveTydH1t_SO4bA_Wv31Wr9u'
+};
+
+</script>
+<script>
+const $=s=>document.querySelector(s);let supabaseClient=null,categories=[],businesses=[],selected='all';
+function esc(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setStatus(t){$('#status').textContent=t}
+function renderCategories(){const root=$('#categories');root.innerHTML='';const all=document.createElement('button');all.className='chip'+(selected==='all'?' active':'');all.textContent='Все';all.onclick=()=>{selected='all';renderCategories();renderBusinesses()};root.append(all);categories.forEach(c=>{const b=document.createElement('button');b.className='chip'+(selected===c.id?' active':'');b.textContent=c.name_ru;b.onclick=()=>{selected=c.id;renderCategories();renderBusinesses()};root.append(b)})}
+function renderBusinesses(){const q=$('#q').value.trim().toLowerCase();const list=businesses.filter(b=>(selected==='all'||b.category_id===selected)&&(!q||[b.name,b.description].some(x=>(x||'').toLowerCase().includes(q))));const root=$('#cards');root.innerHTML='';if(!list.length){root.innerHTML='<div class="notice">Пока нет организаций по этому запросу. Попробуйте другую категорию или поиск.</div>';return}list.forEach(b=>{const cat=categories.find(c=>c.id===b.category_id);const card=document.createElement('article');card.className='card';const branch=(b.branches||[])[0];card.innerHTML=`<span class="tag">${esc(cat?.name_ru||'Организация')}</span><h3>${esc(b.name)}</h3><p class="desc">${esc(b.description||'Описание пока не добавлено.')}</p>${branch?`<div class="address">📍 ${esc(branch.city||'Шымкент')}, ${esc(branch.address||'')}</div>`:''}${b.phone?`<a class="phone" href="tel:${esc(b.phone)}">${esc(b.phone)}</a>`:''}`;root.append(card)})}
+async function init(){if(!window.supabase){setStatus('Не загрузилась библиотека Supabase. Проверьте интернет и откройте сайт через веб-хостинг.');$('#categories').innerHTML='<span class="meta">Ожидает подключения</span>';$('#cards').innerHTML='<div class="notice">Настройки проекта уже встроены. Для подключения откройте сайт через интернет-хостинг, а не из ZIP-архива.</div>';return}if(!window.QAYDA_CONFIG||!QAYDA_CONFIG.url||!QAYDA_CONFIG.anonKey){setStatus('Не найдены настройки подключения.');return}
+supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();try{const [cr,br]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk').order('name_ru'),supabaseClient.from('businesses').select('id,name,description,phone,category_id,branches(city,address)').eq('status','active').order('created_at',{ascending:false})]);if(cr.error)throw cr.error;if(br.error)throw br.error;categories=cr.data||[];businesses=br.data||[];renderCategories();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name_ru;sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
+async function authAction(kind){
+ const email=$('#email').value.trim(),password=$('#password').value;
+ if(!email||password.length<6){$('#authStatus').textContent='Введите email и пароль не короче 6 символов.';return}
+ $('#authStatus').textContent='Выполняем запрос…';
+ const r=kind==='signup'?await supabaseClient.auth.signUp({email,password}):await supabaseClient.auth.signInWithPassword({email,password});
+ if(r.error){$('#authStatus').textContent='Ошибка: '+r.error.message;return}
+ if(kind==='signup'&&!r.data.session){$('#authStatus').textContent='Аккаунт создан. Подтвердите email по письму, затем войдите.';return}
+ $('#authStatus').textContent='Вход выполнен.';showAuth(r.data.session);
+}
+async function showAuth(session){
+ const yes=!!session?.user;
+ $('#authArea').style.display=yes?'none':'flex';
+ $('#signedArea').style.display=yes?'block':'none';
+ if(!yes){
+   $('#businessForm').style.display='grid';
+   $('#adminArea').style.display='none';
+   return;
+ }
+ $('#signedEmail').textContent='Вы вошли как: '+session.user.email+' · проверяем права доступа…';
+ $('#businessForm').style.display='none';
+ $('#adminArea').style.display='none';
+ try{
+   // Проверяем роль только для вошедшего пользователя. Профиль предпринимателя не удаляется.
+   const {data:admin,error}=await supabaseClient
+     .from('admins')
+     .select('role')
+     .eq('user_id',session.user.id)
+     .maybeSingle();
+   if(error) throw error;
+   if(admin?.role==='super_admin'){
+     $('#adminTitle').textContent='Панель главного администратора';
+     $('#adminMessage').textContent='Вход распознан как super_admin. Здесь пока отображается подтверждение роли; инструменты управления нужно подключить отдельно.';
+     $('#adminArea').style.display='block';
+   }else if(admin?.role==='admin'){
+     $('#adminTitle').textContent='Панель администратора';
+     $('#adminMessage').textContent='Вход распознан как admin. Здесь пока отображается подтверждение роли; инструменты модерации нужно подключить отдельно.';
+     $('#adminArea').style.display='block';
+   }else{
+     $('#businessForm').style.display='grid';
+     $('#signedEmail').textContent='Вы вошли как предприниматель: '+session.user.email;
+   }
+ }catch(e){
+   $('#businessForm').style.display='grid';
+   $('#signedEmail').textContent='Вы вошли как: '+session.user.email;
+   $('#authStatus').textContent='Не удалось проверить роль администратора: '+(e.message||'ошибка доступа к admins')+'. Оставлен кабинет предпринимателя.';
+ }
+}
+async function addBusiness(ev){
+  ev.preventDefault();
+
+  const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
+  if (userError) {
+    $('#formStatus').textContent = 'Ошибка проверки аккаунта: ' + userError.message;
+    return;
+  }
+  if (!user) {
+    $('#formStatus').textContent = 'Сначала войдите.';
+    return;
+  }
+
+  const name = $('#bizName').value.trim();
+  const category_id = $('#bizCategory').value;
+  const address = $('#bizAddress').value.trim();
+  const phone = $('#bizPhone').value.trim();
+
+  if (!name || !category_id || !address) {
+    $('#formStatus').textContent = 'Заполните обязательные поля.';
+    return;
+  }
+
+  $('#submitBusiness').disabled = true;
+  $('#formStatus').textContent = 'Сохраняем заявку…';
+
+  try {
+    const { data: biz, error: bizError } = await supabaseClient
+      .from('businesses')
+      .insert({
+        owner_id: user.id,
+        category_id,
+        name,
+        description: $('#bizDescription').value.trim() || null,
+        phone: phone || null,
+        status: 'pending'
+      })
+      .select('id')
+      .single();
+
+    if (bizError) throw bizError;
+
+    const { error: branchError } = await supabaseClient
+      .from('branches')
+      .insert({
+        business_id: biz.id,
+        city: 'Шымкент',
+        city_id: '8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',
+        address,
+        phone: phone || null
+      });
+
+    if (branchError) {
+      $('#formStatus').textContent =
+        'Организация создана, но филиал не сохранён. Сообщение: ' +
+        branchError.message +
+        '. Не отправляйте заявку повторно — сообщите администратору.';
+      return;
+    }
+
+    $('#formStatus').textContent =
+      'Заявка и адрес успешно сохранены. Ожидайте проверки администратора.';
+    $('#businessForm').reset();
+    $('#bizCity').value = 'Шымкент';
+  } catch (e) {
+    $('#formStatus').textContent = 'Ошибка: ' + (e.message || 'не удалось сохранить заявку');
+  } finally {
+    $('#submitBusiness').disabled = false;
+  }
+}
+function setupOwner(){
+ $('#signUp').onclick=()=>authAction('signup');$('#signIn').onclick=()=>authAction('signin');
+ $('#signOut').onclick=async()=>{await supabaseClient.auth.signOut();showAuth(null);$('#authStatus').textContent='Вы вышли из аккаунта.'};
+ $('#businessForm').addEventListener('submit',addBusiness);
+ supabaseClient.auth.getSession().then(({data:{session}})=>showAuth(session));
+ supabaseClient.auth.onAuthStateChange((_e,session)=>showAuth(session));
+}
+$('#searchBtn').addEventListener('click',renderBusinesses);$('#q').addEventListener('input',renderBusinesses);init();
+
+</script>
+</body></html>
