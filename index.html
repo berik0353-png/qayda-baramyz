@@ -35,7 +35,7 @@
 <button type="button" class="chip" id="loadCategories">Категории</button>
 <button type="button" class="chip" id="loadStats">Статистика</button>
 <button type="button" class="chip" id="loadPhotos">Фотографии</button>
-<button type="button" class="chip" id="loadRatingReports">Жалобы на оценки</button>
+
 <button type="button" class="chip" id="loadJournal" style="display:none">Журнал действий</button>
 <button type="button" class="chip" id="loadAdmins" style="display:none">Администраторы</button>
 <button type="button" class="chip" id="loadTerms" style="display:none">Оферта</button>
@@ -303,7 +303,7 @@ async function showAuth(session){
      $('#loadEntrepreneurs').style.display='none';
      setupAdminPanel();
      $('#adminTitle').textContent='Панель администратора';
-     $('#adminMessage').textContent='Обычный администратор. Доступ к управлению другими администраторами закрыт.';
+     $('#adminMessage').textContent='Обычный администратор: заявки, организации, категории, фотографии и статистика. Доступ к профилям предпринимателей, администраторам, журналу и оферте закрыт.';
      $('#loadAdmins').style.display='none';
      $('#loadJournal').style.display='none';
      $('#adminArea').style.display='block';
@@ -1041,7 +1041,6 @@ function setupAdminPanel(){
  $('#loadDirectory').onclick=loadAdminDirectory;
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
  $('#loadAdmins').onclick=loadAdminManagement;$('#loadJournal').onclick=loadAdminJournal;
- $('#loadRatingReports').onclick=loadAdminRatingReports;
  $('#loadTerms').onclick=loadAdminTerms;
  $('#loadBranding').onclick=loadFestiveBranding;
 }
