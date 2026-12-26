@@ -232,7 +232,8 @@ async function loadPending(){
  const rows=data.map(b=>{
   const br=(b.branches||[])[0];const cat=categories.find(x=>x.id===b.category_id);
   const labels={pending:'Ожидает проверки',needs_changes:'Нужны исправления',rejected:'Отклонена'};
-  const reason=b.correction_reason?'<p class="meta"><b>Причина предыдущего решения:</b> '+safeText(b.correction_reason)+'</p>':'';
+  const decisionReason=b.status==='rejected'?b.rejection_reason:b.correction_reason;
+  const reason=decisionReason?'<p class="meta"><b>Причина предыдущего решения:</b> '+safeText(decisionReason)+'</p>':'';
   return '<article class="card" style="margin:10px 0"><span class="tag">'+safeText(labels[b.status]||b.status)+'</span><h3>'+safeText(b.name)+'</h3><p class="desc">'+safeText(b.description)+'</p><p class="meta">'+safeText(cat?.name_ru||'Без категории')+' · '+safeText(br?.city||'Шымкент')+', '+safeText(br?.address||'Адрес не указан')+'</p><p class="meta">'+safeText(b.phone||br?.phone||'Телефон не указан')+'</p>'+reason+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-approve="'+b.id+'">Одобрить</button><button class="chip" data-corrections="'+b.id+'">Запросить исправления</button><button class="chip" data-reject="'+b.id+'">Отклонить</button></div></article>';
  }).join('');
  adminMessage(rows);
@@ -378,7 +379,7 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
  let b=null,branch=null,services=[];
  if(id){
   const r=await supabaseClient.from('businesses')
-   .select('id,name,description,phone,category_id,status,owner_id,promotion_text,branches(id,city,address,phone,created_at)')
+   .select('id,name,description,phone,category_id,status,owner_id,promotion_text,correction_reason,rejection_reason,branches(id,city,address,phone,created_at)')
    .eq('id',id).single();
   if(r.error){adminMessage('Не удалось открыть карточку: '+safeText(r.error.message));return}
   b=r.data;b.branches=(b.branches||[]).sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0));branch=b.branches[0]||null;
@@ -405,7 +406,19 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
   const name=$('#admBizName').value.trim(),address=$('#admBizAddress').value.trim(),category_id=$('#admBizCategory').value||null;
   if(!name||!address){$('#admSaveStatus').textContent='Название и адрес обязательны.';return}
   const {data:{user}}=await supabaseClient.auth.getUser();
-  const patch={name,category_id,description:$('#admBizDescription').value.trim()||null,phone:$('#admBizPhone').value.trim()||null,status:$('#admBizStatus').value,promotion_text:$('#admBizPromotion').value.trim()||null};
+  const nextStatus=$('#admBizStatus').value;
+  const statusChanged=!!b&&b.status!==nextStatus;
+  let decisionReason=null;
+  if(statusChanged&&(nextStatus==='needs_changes'||nextStatus==='rejected')){
+   decisionReason=qaydaPrompt(nextStatus==='needs_changes'?'Что предпринимателю нужно исправить?':'Укажите причину отклонения:');
+   if(!decisionReason||!decisionReason.trim()){ $('#admSaveStatus').textContent='Для этого решения необходимо указать причину.';return; }
+   decisionReason=decisionReason.trim();
+  }
+  const patch={name,category_id,description:$('#admBizDescription').value.trim()||null,phone:$('#admBizPhone').value.trim()||null,status:nextStatus,promotion_text:$('#admBizPromotion').value.trim()||null};
+  if(statusChanged){
+   patch.correction_reason=nextStatus==='needs_changes'?decisionReason:null;
+   patch.rejection_reason=nextStatus==='rejected'?decisionReason:null;
+  }
   $('#saveAdminBusiness').disabled=true;$('#admSaveStatus').textContent='Сохраняем…';
   let businessId=id;
   if(id){
@@ -792,18 +805,19 @@ async function loadOwnerBusinesses(){
  const root=$('#ownerBusinesses');if(!root)return;
  root.textContent='Загружаем ваши организации…';
  const {data,error}=await supabaseClient.from('businesses')
-  .select('id,name,description,phone,status,created_at,branches(id,city,address,phone)')
+  .select('id,name,description,phone,status,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone)')
   .eq('owner_id',(await supabaseClient.auth.getUser()).data.user.id)
   .order('created_at',{ascending:false});
  if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
  if(!data?.length){root.textContent='У вас пока нет добавленных организаций.';return}
- root.innerHTML=data.map(b=>'<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText((b.branches||[])[0]?.address||'Адрес не указан')+'</p><button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button></article>').join('');
+ root.innerHTML=data.map(b=>{const reason=b.status==='rejected'?b.rejection_reason:b.correction_reason;return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText((b.branches||[])[0]?.address||'Адрес не указан')+'</p>'+(reason?'<p class="meta"><b>Комментарий администратора:</b> '+safeText(reason)+'</p>':'')+(b.reviewed_at?'<p class="meta">Последнее решение: '+new Date(b.reviewed_at).toLocaleString(qaydaDateLocale())+'</p>':'')+'<button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button></article>'}).join('');
  document.querySelectorAll('[data-owner-edit]').forEach(btn=>btn.onclick=()=>openOwnerBusinessEditor(btn.dataset.ownerEdit,data));
 }
 function openOwnerBusinessEditor(id,items){
  const b=items.find(x=>x.id===id);if(!b)return;
  const br=(b.branches||[])[0]||{};
- $('#ownerEditor').innerHTML='<div class="card"><h3 style="margin-top:0">Страница организации</h3><label>Название</label><input id="ownName" maxlength="120" value="'+safeText(b.name)+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Описание</label><textarea id="ownDescription" maxlength="1500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b.description||'')+'</textarea><label>Телефон</label><input id="ownPhone" value="'+safeText(b.phone||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Адрес</label><input id="ownAddress" maxlength="250" value="'+safeText(br.address||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><p class="meta">Статус карточки: '+safeText(qaydaStatusLabel(b.status))+'. Изменения сохраняются после нажатия кнопки.</p><button class="chip active" id="saveOwnerBusiness">Сохранить изменения</button> <button class="chip" id="cancelOwnerEdit">Закрыть</button><p id="ownerEditStatus" class="meta" aria-live="polite"></p></div>';
+ const decisionReason=b.status==='rejected'?b.rejection_reason:b.correction_reason;
+ $('#ownerEditor').innerHTML='<div class="card"><h3 style="margin-top:0">Страница организации</h3>'+(decisionReason?'<div class="notice"><b>Комментарий администратора:</b> '+safeText(decisionReason)+'</div>':'')+'<label>Название</label><input id="ownName" maxlength="120" value="'+safeText(b.name)+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Описание</label><textarea id="ownDescription" maxlength="1500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b.description||'')+'</textarea><label>Телефон</label><input id="ownPhone" value="'+safeText(b.phone||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Адрес</label><input id="ownAddress" maxlength="250" value="'+safeText(br.address||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><p class="meta">Статус карточки: '+safeText(qaydaStatusLabel(b.status))+'. Изменения сохраняются после нажатия кнопки.</p><button class="chip active" id="saveOwnerBusiness">Сохранить изменения</button> <button class="chip" id="cancelOwnerEdit">Закрыть</button><p id="ownerEditStatus" class="meta" aria-live="polite"></p></div>';
  $('#cancelOwnerEdit').onclick=()=>{$('#ownerEditor').innerHTML=''};
  $('#saveOwnerBusiness').onclick=async()=>{
   const name=$('#ownName').value.trim(),description=$('#ownDescription').value.trim(),phone=$('#ownPhone').value.trim(),address=$('#ownAddress').value.trim();
