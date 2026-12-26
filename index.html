@@ -169,8 +169,9 @@ async function loadAdminManagement(){
  adminMessage('Загружаем список администраторов…');
  const {data,error}=await supabaseClient.rpc('qayda_admin_list');
  if(error){adminMessage('Функция управления ещё не установлена. Сначала выполните SQL-файл из GitHub в Supabase SQL Editor. Ошибка: '+safeText(error.message));return}
- const rows=(data||[]).map(a=>'<article class="card" style="margin:10px 0"><b>'+safeText(a.email)+'</b><p class="meta">'+safeText(a.role)+' · '+(a.is_active?'Активен':'Заблокирован')+'</p>'+(a.role==='admin'?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip" data-toggle-admin="'+a.user_id+'" data-active="'+(a.is_active?'false':'true')+'">'+(a.is_active?'Заблокировать':'Разблокировать')+'</button><button class="chip" data-revoke-admin="'+a.user_id+'">Снять полномочия</button></div>':'<p class="meta">Главный администратор — защищённая учётная запись.</p>')+'</article>').join('');
+ const rows=(data||[]).map(a=>'<article class="card" style="margin:10px 0"><b>'+safeText(a.email)+'</b><p class="meta">'+safeText(a.role)+' · '+(a.is_active?'Активен':'Заблокирован')+'</p><button class="chip active" data-open-admin="'+a.user_id+'">Открыть профиль</button></article>').join('');
  adminMessage('<div style="display:grid;gap:10px"><h3 style="margin:0">Назначить администратора</h3><input id="adminEmailInput" type="email" placeholder="Email зарегистрированного пользователя" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><button class="chip active" id="assignAdminBtn">Назначить обычным администратором</button><p class="meta">Пользователь должен заранее зарегистрироваться на сайте. Пароли не запрашиваются и не отображаются.</p><h3>Текущие администраторы</h3>'+(rows||'<p class="meta">Администраторов пока нет.</p>')+'</div>');
+ document.querySelectorAll('[data-open-admin]').forEach(b=>b.onclick=()=>openAdminProfile(b.dataset.openAdmin,data||[]));
  $('#assignAdminBtn').onclick=async()=>{
   const email=$('#adminEmailInput').value.trim();if(!email){alert('Введите email пользователя.');return}
   const found=await supabaseClient.rpc('qayda_admin_find_user',{p_email:email});
@@ -190,6 +191,32 @@ async function loadAdminManagement(){
   const r=await supabaseClient.rpc('qayda_admin_set_role',{p_user_id:b.dataset.revokeAdmin,p_role:'none'});
   if(r.error){alert('Ошибка: '+r.error.message);return}await loadAdminManagement();
  });
+}
+async function openAdminProfile(userId, adminRows){
+ const a=(adminRows||[]).find(x=>x.user_id===userId);
+ if(!a){adminMessage('Администратор не найден. <button class="chip" id="backAdminList">Назад к списку</button>');$('#backAdminList').onclick=loadAdminManagement;return}
+ adminMessage('<button class="chip" id="backAdminList">← Назад к списку</button><div class="card" style="margin-top:12px"><h3 style="margin-top:0">Профиль администратора</h3><p><b>Email:</b> '+safeText(a.email)+'</p><p><b>Роль:</b> '+safeText(a.role)+'</p><p><b>Статус:</b> '+(a.is_active?'Активен':'Заблокирован')+'</p><p><b>Дата регистрации:</b> '+(a.created_at?new Date(a.created_at).toLocaleString('ru-RU'):'Не указана')+'</p>'+(a.role==='admin'?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip" id="profileToggleAdmin">'+(a.is_active?'Заблокировать':'Разблокировать')+'</button><button class="chip" id="profileRevokeAdmin">Снять полномочия</button></div>':'<p class="meta">Главный администратор — защищённая учётная запись. Изменение его прав недоступно.</p>')+'</div><h3>Организации этого пользователя</h3><div id="adminOwnedBusinesses" class="notice">Загружаем организации…</div>');
+ $('#backAdminList').onclick=loadAdminManagement;
+ if(a.role==='admin'){
+  $('#profileToggleAdmin').onclick=async()=>{
+   const active=!a.is_active;
+   if(!confirm(active?'Разблокировать администратора?':'Временно заблокировать администратора?'))return;
+   const r=await supabaseClient.rpc('qayda_admin_set_active',{p_user_id:userId,p_active:active});
+   if(r.error){alert('Ошибка: '+r.error.message);return}
+   await loadAdminManagement();
+  };
+  $('#profileRevokeAdmin').onclick=async()=>{
+   if(!confirm('Снять полномочия обычного администратора?'))return;
+   const r=await supabaseClient.rpc('qayda_admin_set_role',{p_user_id:userId,p_role:'none'});
+   if(r.error){alert('Ошибка: '+r.error.message);return}
+   await loadAdminManagement();
+  };
+ }
+ const {data:owned,error}=await supabaseClient.from('businesses').select('id,name,status,created_at,phone').eq('owner_id',userId).order('created_at',{ascending:false});
+ const root=$('#adminOwnedBusinesses');
+ if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
+ if(!owned?.length){root.textContent='У этого пользователя пока нет организаций.';return}
+ root.innerHTML=owned.map(x=>'<article class="card" style="margin:8px 0"><b>'+safeText(x.name)+'</b><p class="meta">Статус: '+safeText(x.status)+' · Добавлена: '+(x.created_at?new Date(x.created_at).toLocaleDateString('ru-RU'):'—')+'</p>'+(x.phone?'<p class="meta">Телефон: '+safeText(x.phone)+'</p>':'')+'</article>').join('');
 }
 function setupAdminPanel(){
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;
