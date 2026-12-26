@@ -3224,11 +3224,17 @@ async function openEntrepreneurProfile(userId,rows){
 
 async function loadAdminDirectory(){
  adminMessage('Загружаем организации…');
- const {data,error}=await supabaseClient.from('businesses')
-  .select('id,name,status,owner_id,phone,category_id,created_at,branches(id,city,address,phone,created_at)')
-  .order('created_at',{ascending:false});
- if(error){adminMessage('Не удалось загрузить организации: '+safeText(error.message));return}
- const all=data||[];
+ const all=[],pageSize=500;
+ for(let offset=0;;offset+=pageSize){
+  const {data,error}=await supabaseClient.from('businesses')
+   .select('id,name,status,owner_id,phone,category_id,created_at,branches(id,city,address,phone,created_at)')
+   .order('created_at',{ascending:false}).order('id',{ascending:true})
+   .range(offset,offset+pageSize-1);
+  if(error){adminMessage('Не удалось загрузить организации: '+safeText(error.message));return}
+  all.push(...(data||[]));
+  if(!data||data.length<pageSize)break;
+ }
+
  const render=()=>{
   const query=($('#adminDirectorySearch')?.value||'').trim().toLowerCase();
   const status=$('#adminDirectoryStatus')?.value||'all';
@@ -3334,6 +3340,8 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
     if(hoursError){$('#adminWorkingHours').textContent='Не удалось загрузить график: '+hoursError.message;return}
     const map=Object.fromEntries((hours||[]).map(x=>[x.day_of_week,x]));
     $('#adminWorkingHours').innerHTML=dayNames.map((day,i)=>{const d=(i+1)%7,h=map[d]||{};return '<div class="notice" style="margin:6px 0;padding:9px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label><input type="checkbox" data-hours-off="'+d+'" '+(h.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-hours-24="'+d+'" '+(h.is_24_hours?'checked':'')+'> 24/7</label><input type="time" data-hours-open="'+d+'" value="'+safeText((h.opens_at||'09:00').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" data-hours-close="'+d+'" value="'+safeText((h.closes_at||'18:00').slice(0,5))+'" style="padding:7px;width:110px"></div></div>'}).join('');
+    document.querySelectorAll('[data-hours-off]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-hours-24="'+el.dataset.hoursOff+'"]').checked=false});
+    document.querySelectorAll('[data-hours-24]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-hours-off="'+el.dataset.hours24+'"]').checked=false});
    };
    $('#adminHoursBranch').onchange=loadSelectedBranchHours;
    await loadSelectedBranchHours();
@@ -3342,7 +3350,8 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
     for(const d of [1,2,3,4,5,6,0]){
      const off=document.querySelector('[data-hours-off="'+d+'"]').checked,all=document.querySelector('[data-hours-24="'+d+'"]').checked;
      const opens=document.querySelector('[data-hours-open="'+d+'"]').value,closes=document.querySelector('[data-hours-close="'+d+'"]').value;
-     if(!off&&!all&&(!opens||!closes||opens>=closes)){ $('#adminHoursStatus').textContent='Проверьте время открытия и закрытия: закрытие должно быть позже открытия.';return}
+     if(off&&all){$('#adminHoursStatus').textContent='Для одного дня нельзя одновременно выбрать выходной и режим 24/7.';return}
+     if(!off&&!all&&(!opens||!closes||opens===closes)){ $('#adminHoursStatus').textContent='Укажите корректное время открытия и закрытия.';return}
      rows.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:all,opens_at:off||all?null:opens,closes_at:off||all?null:closes,break_start:null,break_end:null});
     }
     $('#saveAdminWorkingHours').disabled=true;$('#adminHoursStatus').textContent='Сохраняем график…';
