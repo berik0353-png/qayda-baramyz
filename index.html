@@ -3498,7 +3498,11 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
     $('#adminPhotoStatus').textContent='Загружаем файл…';
     const bucket=supabaseClient.storage.from('business-photos');
     const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
-    if(up.error){$('#adminPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;return}
+    if(up.error){
+     const cleanup=await bucket.remove([path]);uploadedPath=null;
+     $('#adminPhotoStatus').textContent='Ошибка загрузки: '+up.error.message+(cleanup.error?' Не удалось проверить очистку файла: '+cleanup.error.message:' Временный файл очищен.');
+     return;
+    }
     $('#adminPhotoStatus').textContent='Сохраняем запись фотографии…';
     const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id}).select('id').maybeSingle();
     if(ins.error||!ins.data){
