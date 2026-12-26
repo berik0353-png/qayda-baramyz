@@ -3073,13 +3073,14 @@ async function loadPending(){
   const labels={pending:'Ожидает проверки',needs_changes:'Нужны исправления',rejected:'Отклонена'};
   const decisionReason=b.status==='rejected'?b.rejection_reason:b.correction_reason;
   const reason=decisionReason?'<p class="meta"><b>Причина предыдущего решения:</b> '+safeText(decisionReason)+'</p>':'';
-  return '<article class="card" style="margin:10px 0"><span class="tag">'+safeText(labels[b.status]||b.status)+'</span><h3>'+safeText(b.name)+'</h3><p class="desc">'+safeText(b.description)+'</p><p class="meta">'+safeText(cat?qaydaCategoryName(cat):qaydaTranslateText('Без категории',qaydaLanguage))+' · '+safeText(br?.city||'Шымкент')+', '+safeText(br?.address||'Адрес не указан')+'</p><p class="meta">'+safeText(b.phone||br?.phone||'Телефон не указан')+'</p>'+reason+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-approve="'+b.id+'">Одобрить</button><button class="chip" data-corrections="'+b.id+'">Запросить исправления</button><button class="chip" data-reject="'+b.id+'">Отклонить</button></div></article>';
+  return '<article class="card" style="margin:10px 0"><span class="tag">'+safeText(labels[b.status]||b.status)+'</span><h3>'+safeText(b.name)+'</h3><p class="desc">'+safeText(b.description)+'</p><p class="meta">'+safeText(cat?qaydaCategoryName(cat):qaydaTranslateText('Без категории',qaydaLanguage))+' · '+safeText(br?.city||'Шымкент')+', '+safeText(br?.address||'Адрес не указан')+'</p><p class="meta">'+safeText(b.phone||br?.phone||'Телефон не указан')+'</p>'+reason+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-approve="'+b.id+'" data-current-status="'+b.status+'">Одобрить</button><button class="chip" data-corrections="'+b.id+'" data-current-status="'+b.status+'">Запросить исправления</button><button class="chip" data-reject="'+b.id+'" data-current-status="'+b.status+'">Отклонить</button></div></article>';
  }).join('');
  adminMessage(rows);
- document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.approve,'active'));
- document.querySelectorAll('[data-corrections]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.corrections,'needs_changes'));
- document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.reject,'rejected'));
-}async function reviewBusiness(id,status){
+ document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.approve,'active',b.dataset.currentStatus));
+ document.querySelectorAll('[data-corrections]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.corrections,'needs_changes',b.dataset.currentStatus));
+ document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.reject,'rejected',b.dataset.currentStatus));
+}
+async function reviewBusiness(id,status,expectedStatus){
  let reason=null;
  if(status==='rejected'||status==='needs_changes'){
   reason=qaydaPrompt(status==='rejected'?'Укажите причину отклонения заявки:':'Что предпринимателю нужно исправить?');
@@ -3089,9 +3090,12 @@ async function loadPending(){
  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
  if(userError||!user){qaydaAlert('Не удалось подтвердить аккаунт администратора.');return}
  const patch={status,reviewed_by:user.id,reviewed_at:new Date().toISOString(),correction_reason:status==='needs_changes'?reason:null,rejection_reason:status==='rejected'?reason:null};
- const {data,error}=await supabaseClient.from('businesses').update(patch).eq('id',id).in('status',['pending','needs_changes','rejected']).select('id').maybeSingle();
+ let updateQuery=supabaseClient.from('businesses').update(patch).eq('id',id);
+ if(expectedStatus)updateQuery=updateQuery.eq('status',expectedStatus);
+ else updateQuery=updateQuery.in('status',['pending','needs_changes','rejected']);
+ const {data,error}=await updateQuery.select('id').maybeSingle();
  if(error){qaydaAlert('Не удалось сохранить решение: '+error.message);return}
- if(!data){qaydaAlert('Заявка уже изменилась. Обновляю список.')}
+ if(!data){qaydaAlert('Заявка уже была обработана другим администратором или её статус изменился. Обновляю список.')}
  await loadPending();
 }async function loadAdminCategories(){
  adminMessage('Загружаем категории…');
