@@ -281,7 +281,7 @@ async function loadPending(){
   if(!name_ru.trim()||!name_kk.trim()||!name_en.trim()||!slug.trim()){qaydaAlert('Все три названия и slug обязательны.');return}
   const {error}=await supabaseClient.from('categories').update({name_ru:name_ru.trim(),name_kk:name_kk.trim(),name_en:name_en.trim(),slug:slug.trim()}).eq('id',item.id);
   if(error){qaydaAlert('Не удалось изменить категорию: '+error.message);return}
-  const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,parent_id').order('name_ru');
+  const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru');
   if(reloadError){adminMessage('Категория изменена, но список не обновлён: '+safeText(reloadError.message));return}
   categories=cr||[];renderCategories();await loadAdminCategories();
  });
@@ -289,7 +289,7 @@ async function loadPending(){
   if(!qaydaConfirm('Удалить категорию? Если к ней привязаны организации или подкатегории, база может запретить удаление.'))return;
   const {error}=await supabaseClient.from('categories').delete().eq('id',b.dataset.delcat);
   if(error){qaydaAlert('Не удалось удалить: '+error.message);return}
-  const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,parent_id').order('name_ru');
+  const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru');
   if(reloadError){adminMessage('Категория удалена, но список не обновлён: '+safeText(reloadError.message));return}
   categories=cr||[];renderCategories();await loadAdminCategories();
  });
