@@ -216,6 +216,11 @@ Object.assign(QAYDA_TRANSLATIONS,{
 "Скрыто / отклонено":["Жасырылған / қабылданбаған","Hidden / rejected"],
 "Фото скрыто":["Фото жасырылды","Photo hidden"]
 });
+Object.assign(QAYDA_TRANSLATIONS,{
+"Slug родительской категории. Оставьте поле пустым, чтобы сделать категорию главной.":["Бас санаттың slug мәнін енгізіңіз. Санатты негізгі ету үшін бос қалдырыңыз.","Enter the parent category slug. Leave blank to make this a main category."],
+"У категории с подкатегориями нельзя менять родителя: это создаст третий уровень.":["Ішкі санаттары бар санаттың ата-анасын өзгертуге болмайды: бұл үшінші деңгей жасайды.","A category with subcategories cannot be reassigned as a child; that would create a third level."],
+"Родительская категория с таким slug не найдена. Выберите одну из главных категорий.":["Мұндай slug бар бас санат табылмады. Негізгі санаттардың бірін таңдаңыз.","No parent category has that slug. Choose one of the main categories."]
+});
 let qaydaLanguage='kk';const qaydaOriginalText=new WeakMap(),qaydaOriginalAttrs=new WeakMap();
 function qaydaTranslateText(source,lang){if(!source||lang==='ru'||!/[А-Яа-яЁёҚқҒғҮүҰұӨөӘәІі]/.test(source))return source;const exact=QAYDA_TRANSLATIONS[source];if(exact)return exact[lang==='kk'?0:1]||source;let out=source;for(const key of Object.keys(QAYDA_TRANSLATIONS).sort((a,b)=>b.length-a.length)){if(out.includes(key)){const val=QAYDA_TRANSLATIONS[key][lang==='kk'?0:1];if(val&&val!==key)out=out.split(key).join(val)}}return out}
 function qaydaTranslateNode(node){if(node.nodeType===Node.TEXT_NODE){if(!qaydaOriginalText.has(node))qaydaOriginalText.set(node,node.nodeValue);const v=qaydaTranslateText(qaydaOriginalText.get(node),qaydaLanguage);if(node.nodeValue!==v)node.nodeValue=v}else if(node.nodeType===Node.ELEMENT_NODE){for(const a of ['placeholder','aria-label','title'])if(node.hasAttribute(a)){let saved=qaydaOriginalAttrs.get(node);if(!saved){saved={};qaydaOriginalAttrs.set(node,saved)}if(saved[a]===undefined)saved[a]=node.getAttribute(a);const v=qaydaTranslateText(saved[a],qaydaLanguage);if(node.getAttribute(a)!==v)node.setAttribute(a,v)}for(const child of node.childNodes)qaydaTranslateNode(child)}}
@@ -424,8 +429,22 @@ async function loadPending(){
   const name_ru=qaydaPrompt('Название категории на русском',item.name_ru||'');if(name_ru===null)return;
   const name_kk=qaydaPrompt('Название категории на казахском',item.name_kk||'');if(name_kk===null)return;const name_en=qaydaPrompt('Название категории на английском',item.name_en||'');if(name_en===null)return;
   const slug=qaydaPrompt('Системный slug',item.slug||'');if(slug===null)return;
+  const children=data.filter(x=>x.parent_id===item.id);
+  let parent_id=null;
+  if(children.length){
+   if(item.parent_id){qaydaAlert('У категории с подкатегориями нельзя менять родителя: это создаст третий уровень.');return}
+   parent_id=null;
+  }else{
+   const availableParents=parents.filter(x=>x.id!==item.id);
+   const parentHint=availableParents.map(x=>x.slug+' — '+x.name_ru).join('\n');
+   const parentSlug=qaydaPrompt('Slug родительской категории. Оставьте поле пустым, чтобы сделать категорию главной.\n'+parentHint,item.parent_id?(parents.find(x=>x.id===item.parent_id)?.slug||''):'');
+   if(parentSlug===null)return;
+   const chosen=parentSlug.trim()?availableParents.find(x=>x.slug.toLowerCase()===parentSlug.trim().toLowerCase()):null;
+   if(parentSlug.trim()&&!chosen){qaydaAlert('Родительская категория с таким slug не найдена. Выберите одну из главных категорий.');return}
+   parent_id=chosen?.id||null;
+  }
   if(!name_ru.trim()||!name_kk.trim()||!name_en.trim()||!slug.trim()){qaydaAlert('Все три названия и slug обязательны.');return}
-  const {error}=await supabaseClient.from('categories').update({name_ru:name_ru.trim(),name_kk:name_kk.trim(),name_en:name_en.trim(),slug:slug.trim()}).eq('id',item.id);
+  const {error}=await supabaseClient.from('categories').update({name_ru:name_ru.trim(),name_kk:name_kk.trim(),name_en:name_en.trim(),slug:slug.trim(),parent_id}).eq('id',item.id);
   if(error){qaydaAlert('Не удалось изменить категорию: '+error.message);return}
   const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru');
   if(reloadError){adminMessage('Категория изменена, но список не обновлён: '+safeText(reloadError.message));return}
