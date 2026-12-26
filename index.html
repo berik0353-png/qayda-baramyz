@@ -794,19 +794,30 @@ async function loadAdminPhotos(){
  }
  await loadNextPhotoPage();
 }
+const photoModerationLocks=new Set();
 async function moderatePhoto(id,status,expectedStatus='pending'){
+ if(photoModerationLocks.has(id))return;
  const label=status==='approved'?'одобрить':status==='pending'?'вернуть на проверку':'скрыть';
  if(!qaydaConfirm('Вы действительно хотите '+label+' эту фотографию?'))return;
  const rejection_reason=status==='rejected'?qaydaPrompt('Укажите причину отклонения или скрытия фотографии:'):null;
  if(status==='rejected'&&(!rejection_reason||!rejection_reason.trim()))return;
- const {data:{user}}=await supabaseClient.auth.getUser();
- const reviewed=status==='pending'?{reviewed_by:null,reviewed_at:null}:{reviewed_by:user?.id||null,reviewed_at:new Date().toISOString()};
- const patch={status,...reviewed,rejection_reason:status==='rejected'?rejection_reason.trim():null};
- if(status==='rejected')patch.is_primary=false;
- const {data,error}=await supabaseClient.from('business_photos').update(patch).eq('id',id).eq('status',expectedStatus).select('id').maybeSingle();
- if(error){qaydaAlert('Не удалось изменить статус фотографии: '+error.message);return}
- if(!data){qaydaAlert('Статус фотографии уже изменился. Обновляю список.');await loadAdminPhotos();return}
- await loadAdminPhotos();
+ photoModerationLocks.add(id);
+ try{
+  const auth=await supabaseClient.auth.getUser();
+  const user=auth.data?.user;
+  if(auth.error||!user){qaydaAlert('Сессия администратора истекла. Войдите снова.');return}
+  const reviewed=status==='pending'?{reviewed_by:null,reviewed_at:null}:{reviewed_by:user.id,reviewed_at:new Date().toISOString()};
+  const patch={status,...reviewed,rejection_reason:status==='rejected'?rejection_reason.trim():null};
+  if(status==='rejected')patch.is_primary=false;
+  const {data,error}=await supabaseClient.from('business_photos').update(patch).eq('id',id).eq('status',expectedStatus).select('id').maybeSingle();
+  if(error){qaydaAlert('Не удалось изменить статус фотографии: '+error.message);return}
+  if(!data){qaydaAlert('Статус фотографии уже изменился. Обновляю список.');await loadAdminPhotos();return}
+  await loadAdminPhotos();
+ }catch(e){
+  qaydaAlert('Ошибка модерации фотографии: '+(e?.message||'неизвестная ошибка'));
+ }finally{
+  photoModerationLocks.delete(id);
+ }
 }
 async function loadAdminRatingReports(){
  adminMessage('Загружаем жалобы на оценки…');
