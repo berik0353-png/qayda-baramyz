@@ -91,7 +91,7 @@ async function showAuth(session){
      .eq('user_id',session.user.id)
      .maybeSingle();
    if(error) throw error;
-   if(admin?.role==='admin' && admin.is_active===false){ $('#businessForm').style.display='none'; $('#signedEmail').textContent='Доступ администратора временно заблокирован. Обратитесь к главному администратору.'; return; }
+   if(admin && admin.is_active===false){ $('#businessForm').style.display='none'; $('#ownerArea').style.display='none'; $('#adminArea').style.display='none'; $('#loadAdmins').style.display='none'; $('#loadJournal').style.display='none'; $('#signedEmail').textContent='Доступ администратора временно заблокирован. Обратитесь к главному администратору.'; return; }
    if(admin?.role==='super_admin'){
      setupAdminPanel();
      $('#adminTitle').textContent='Панель главного администратора';
@@ -119,13 +119,14 @@ async function showAuth(session){
      await loadOwnerBusinesses();
    }
  }catch(e){
-   $('#businessForm').style.display='grid';
-   $('#ownerArea').style.display='block';
-   $('#ownerCabinetHeading').style.display='block';
-   $('#ownerCabinetIntro').style.display='block';
-   $('#signedEmail').textContent='Вы вошли как: '+session.user.email;
-   await loadOwnerBusinesses();
-   $('#authStatus').textContent='Не удалось проверить роль администратора: '+(e.message||'ошибка доступа к admins')+'. Оставлен кабинет предпринимателя.';
+   // Fail closed: при ошибке проверки роли не показываем ни кабинет предпринимателя, ни админские функции.
+   $('#businessForm').style.display='none';
+   $('#ownerArea').style.display='none';
+   $('#adminArea').style.display='none';
+   $('#loadAdmins').style.display='none';
+   $('#loadJournal').style.display='none';
+   $('#signedEmail').textContent='Не удалось подтвердить права доступа для '+session.user.email+'.';
+   $('#authStatus').textContent='Доступ временно ограничен из-за ошибки проверки роли: '+(e.message||'ошибка доступа к admins')+'. Обновите страницу или обратитесь к главному администратору.';
  }
 }
 
@@ -204,22 +205,17 @@ async function moderatePhoto(id,status){
 }
 async function loadAdminJournal(){
  adminMessage('Загружаем журнал действий…');
+ // Используем фактическую существующую схему admin_action_logs.
  const {data,error}=await supabaseClient.from('admin_action_logs')
-  .select('id,actor_user_id,action,entity_type,entity_id,details,created_at')
+  .select('id,admin_id,admin_email,action,entity_type,entity_id,description,old_data,new_data,success,created_at')
   .order('created_at',{ascending:false}).limit(100);
- if(error){adminMessage('Не удалось загрузить журнал: '+safeText(error.message)+'. Проверьте, что SQL-миграция журнала выполнена в Supabase.');return}
- if(!data?.length){adminMessage('Записей пока нет. Новые действия будут появляться здесь после выполнения миграции и модерации.');return}
- const actorIds=[...new Set(data.map(x=>x.actor_user_id).filter(Boolean))];
- const {data:admins,error:adminError}=await supabaseClient.rpc('qayda_admin_list');
- const emailById={};if(!adminError)(admins||[]).forEach(a=>emailById[a.user_id]=a.email);
+ if(error){adminMessage('Не удалось загрузить журнал: '+safeText(error.message));return}
+ if(!data?.length){adminMessage('Записей пока нет. После подключения записи действий будут отображаться здесь.');return}
  const rows=data.map(x=>{
-  const d=x.details||{};
-  const info=x.entity_type==='business'
-   ? 'Организация: '+safeText(d.name||x.entity_id)+' · '+safeText(d.old_status||'')+' → '+safeText(d.new_status||'')
-   : x.entity_type==='business_photo'
-    ? 'Фотография организации · '+safeText(d.old_status||'')+' → '+safeText(d.new_status||'')
-    : 'Учётная запись: '+safeText(x.entity_id)+' · '+safeText(d.old_role||'')+' → '+safeText(d.new_role||'');
-  return '<article class="card" style="margin:8px 0"><b>'+safeText(x.action)+'</b><p class="meta">'+safeText(emailById[x.actor_user_id]||'Администратор')+' · '+(x.created_at?new Date(x.created_at).toLocaleString('ru-RU'):'—')+'</p><p class="meta">'+info+'</p>'+(d.reason?'<p class="meta">Причина: '+safeText(d.reason)+'</p>':'')+'</article>';
+  const oldValue=x.old_data?JSON.stringify(x.old_data):'';
+  const newValue=x.new_data?JSON.stringify(x.new_data):'';
+  const status=x.success===false?' · Ошибка':'';
+  return '<article class="card" style="margin:8px 0"><b>'+safeText(x.action||'Действие администратора')+'</b><p class="meta">'+safeText(x.admin_email||x.admin_id||'Администратор')+' · '+(x.created_at?new Date(x.created_at).toLocaleString('ru-RU'):'—')+status+'</p><p class="meta">'+safeText(x.description||'')+'</p><p class="meta">Тип объекта: '+safeText(x.entity_type||'—')+' · ID: '+safeText(x.entity_id||'—')+'</p>'+(oldValue?'<p class="meta">До: '+safeText(oldValue)+'</p>':'')+(newValue?'<p class="meta">После: '+safeText(newValue)+'</p>':'')+'</article>';
  }).join('');
  adminMessage('<h3 style="margin-top:0">Последние 100 действий</h3>'+rows);
 }
