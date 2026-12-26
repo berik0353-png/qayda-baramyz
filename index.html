@@ -584,8 +584,19 @@ async function loadAdminManagement(){
  const {data,error}=await supabaseClient.rpc('qayda_admin_list');
  if(error){adminMessage('Функция управления ещё не установлена. Сначала выполните SQL-файл из GitHub в Supabase SQL Editor. Ошибка: '+safeText(error.message));return}
  const rows=(data||[]).map(a=>'<article class="card" style="margin:10px 0"><b>'+safeText(a.email)+'</b><p class="meta">'+safeText(a.role)+' · '+(a.is_active?'Активен':'Заблокирован')+'</p><button class="chip active" data-open-admin="'+a.user_id+'">Открыть профиль</button></article>').join('');
- adminMessage('<div style="display:grid;gap:10px"><h3 style="margin:0">Назначить администратора</h3><input id="adminEmailInput" type="email" placeholder="Email зарегистрированного пользователя" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><button class="chip active" id="assignAdminBtn">Назначить обычным администратором</button><p class="meta">Пользователь должен заранее зарегистрироваться на сайте. Пароли не запрашиваются и не отображаются.</p><h3>Текущие администраторы</h3>'+(rows||'<p class="meta">Администраторов пока нет.</p>')+'</div>');
+ adminMessage('<div style="display:grid;gap:10px"><h3 style="margin:0">Пригласить нового администратора</h3><input id="inviteAdminName" maxlength="120" placeholder="Имя администратора (необязательно)" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="inviteAdminEmail" type="email" placeholder="Email для приглашения" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><button class="chip active" id="inviteAdminBtn">Отправить приглашение</button><p id="inviteAdminStatus" class="meta">На почту придёт ссылка. Администратор сам установит пароль; вы его не увидите.</p><h3>Назначить уже зарегистрированного пользователя</h3><input id="adminEmailInput" type="email" placeholder="Email зарегистрированного пользователя" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><button class="chip" id="assignAdminBtn">Назначить обычным администратором</button><h3>Текущие администраторы</h3>'+(rows||'<p class="meta">Администраторов пока нет.</p>')+'</div>');
  document.querySelectorAll('[data-open-admin]').forEach(b=>b.onclick=()=>openAdminProfile(b.dataset.openAdmin,data||[]));
+ $('#inviteAdminBtn').onclick=async()=>{
+  const email=$('#inviteAdminEmail').value.trim(),name=$('#inviteAdminName').value.trim();
+  if(!email){$('#inviteAdminStatus').textContent='Введите email нового администратора.';return}
+  $('#inviteAdminBtn').disabled=true;$('#inviteAdminStatus').textContent='Отправляем приглашение…';
+  const result=await supabaseClient.functions.invoke('admin-invite',{body:{email,name}});
+  if(result.error){$('#inviteAdminStatus').textContent='Ошибка приглашения: '+result.error.message;$('#inviteAdminBtn').disabled=false;return}
+  if(result.data?.error){$('#inviteAdminStatus').textContent=result.data.error;$('#inviteAdminBtn').disabled=false;return}
+  $('#inviteAdminStatus').textContent=result.data?.message||'Приглашение отправлено.';
+  $('#inviteAdminName').value='';$('#inviteAdminEmail').value='';
+  await loadAdminManagement();
+ };
  $('#assignAdminBtn').onclick=async()=>{
   const email=$('#adminEmailInput').value.trim();if(!email){alert('Введите email пользователя.');return}
   const found=await supabaseClient.rpc('qayda_admin_find_user',{p_email:email});
