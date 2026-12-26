@@ -3428,24 +3428,31 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    const description=qaydaPrompt('Описание услуги или товара',item.description||'');if(description===null)return;
    if(!name.trim()){qaydaAlert('Название не может быть пустым.');return}
    if(price.trim()!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){qaydaAlert('Укажите корректную цену.');return}
-   const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',item.id).select('id').maybeSingle();
-   if(r.error||!r.data){qaydaAlert('Не удалось изменить услугу: '+(r.error?.message||'Услуга не найдена или уже удалена.'));return}
-   await openAdminBusinessEditor(id,ownerId,returnTo);
+   try{
+    const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',item.id).select('id').maybeSingle();
+    if(r.error||!r.data){qaydaAlert('Не удалось изменить услугу: '+(r.error?.message||'Услуга не найдена или уже удалена.'));return}
+    await openAdminBusinessEditor(id,ownerId,returnTo);
+   }catch(e){qaydaAlert('Неожиданная ошибка изменения услуги: '+(e?.message||'попробуйте ещё раз.'))}
   });
   document.querySelectorAll('[data-del-service]').forEach(btn=>btn.onclick=async()=>{
    if(!qaydaConfirm('Удалить эту услугу?'))return;
-   const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.delService).select('id').maybeSingle();
-   if(r.error||!r.data){qaydaAlert('Ошибка удаления: '+(r.error?.message||'Услуга уже удалена или недоступна.'));return}
-   await openAdminBusinessEditor(id,ownerId,returnTo);
+   try{
+    const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.delService).select('id').maybeSingle();
+    if(r.error||!r.data){qaydaAlert('Ошибка удаления: '+(r.error?.message||'Услуга уже удалена или недоступна.'));return}
+    await openAdminBusinessEditor(id,ownerId,returnTo);
+   }catch(e){qaydaAlert('Неожиданная ошибка удаления услуги: '+(e?.message||'попробуйте ещё раз.'))}
   });
   $('#addAdminService').onclick=async()=>{
    const button=$('#addAdminService'),name=$('#newServiceName').value.trim(),price=$('#newServicePrice').value;
    if(!name){qaydaAlert('Введите название услуги.');return}
    if(price!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){qaydaAlert('Цена должна быть числом не меньше нуля.');return}
    button.disabled=true;button.textContent='Добавляем…';
-   const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:$('#newServiceDescription').value.trim()||null}).select('id').maybeSingle();
-   if(r.error||!r.data){qaydaAlert('Не удалось добавить услугу: '+(r.error?.message||'Запись услуги не создана.'));button.disabled=false;button.textContent='Добавить услугу';return}
-   await openAdminBusinessEditor(id,ownerId,returnTo);
+   try{
+    const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:$('#newServiceDescription').value.trim()||null}).select('id').maybeSingle();
+    if(r.error||!r.data){qaydaAlert('Не удалось добавить услугу: '+(r.error?.message||'Запись услуги не создана.'));return}
+    await openAdminBusinessEditor(id,ownerId,returnTo);
+   }catch(e){qaydaAlert('Неожиданная ошибка добавления услуги: '+(e?.message||'попробуйте ещё раз.'))}
+   finally{button.disabled=false;button.textContent='Добавить услугу'}
   };
   $('#uploadAdminPhoto').onclick=async()=>{
    const file=$('#adminPhotoFile').files[0];
@@ -3453,24 +3460,31 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    if(file.size>8*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type)){ $('#adminPhotoStatus').textContent='Допустимы JPG, PNG или WEBP до 8 МБ.';return}
    const button=$('#uploadAdminPhoto');
    button.disabled=true;$('#adminPhotoStatus').textContent='Проверяем вход…';
-   const {data:{user},error:authError}=await supabaseClient.auth.getUser();
-   if(authError||!user){$('#adminPhotoStatus').textContent='Не удалось подтвердить аккаунт администратора.';button.disabled=false;return}
-   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-   const path=id+'/'+Date.now()+'_'+safeName;
-   $('#adminPhotoStatus').textContent='Загружаем файл…';
-   const bucket=supabaseClient.storage.from('business-photos');
-   const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
-   if(up.error){$('#adminPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;button.disabled=false;return}
-   $('#adminPhotoStatus').textContent='Сохраняем запись фотографии…';
-   const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id}).select('id').maybeSingle();
-   if(ins.error||!ins.data){
-    const cleanup=await bucket.remove([path]);
-    $('#adminPhotoStatus').textContent='Не удалось сохранить фото в каталоге: '+(ins.error?.message||'Запись фотографии не создана.')+(cleanup.error?' Файл остался в хранилище: '+cleanup.error.message:' Загруженный файл удалён из хранилища.');
-    button.disabled=false;return;
+   let uploadedPath=null;
+   try{
+    const auth=await supabaseClient.auth.getUser(),user=auth.data?.user;
+    if(auth.error||!user){$('#adminPhotoStatus').textContent='Не удалось подтвердить аккаунт администратора.';return}
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const path=id+'/'+Date.now()+'_'+safeName;uploadedPath=path;
+    $('#adminPhotoStatus').textContent='Загружаем файл…';
+    const bucket=supabaseClient.storage.from('business-photos');
+    const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
+    if(up.error){$('#adminPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;return}
+    $('#adminPhotoStatus').textContent='Сохраняем запись фотографии…';
+    const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id}).select('id').maybeSingle();
+    if(ins.error||!ins.data){
+     const cleanup=await bucket.remove([path]);uploadedPath=null;
+     $('#adminPhotoStatus').textContent='Не удалось сохранить фото в каталоге: '+(ins.error?.message||'Запись фотографии не создана.')+(cleanup.error?' Файл остался в хранилище: '+cleanup.error.message:' Загруженный файл удалён из хранилища.');
+     return;
+    }
+    uploadedPath=null;
+    $('#adminPhotoStatus').textContent='Фото загружено и отправлено на проверку.';
+    $('#adminPhotoFile').value='';
+   }catch(e){
+    $('#adminPhotoStatus').textContent='Неожиданная ошибка загрузки фото: '+safeText(e?.message||'попробуйте ещё раз.');
+   }finally{
+    button.disabled=false;
    }
-   $('#adminPhotoStatus').textContent='Фото загружено и отправлено на проверку.';
-   $('#adminPhotoFile').value='';
-   button.disabled=false;
   };
  }
 }
