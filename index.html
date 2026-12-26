@@ -3423,15 +3423,19 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    const address=qaydaPrompt('Адрес филиала',x.address||'');if(address===null)return;
    const phone=qaydaPrompt('Телефон филиала',x.phone||'');if(phone===null)return;
    if(!address.trim()){qaydaAlert('Адрес не может быть пустым.');return}
-   const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id).select('id').maybeSingle();
-   if(r.error||!r.data){qaydaAlert('Не удалось изменить филиал: '+(r.error?.message||'Филиал не найден или уже удалён.'));return}
-   await openAdminBusinessEditor(id,ownerId,returnTo);
+   try{
+    const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id).select('id').maybeSingle();
+    if(r.error||!r.data){qaydaAlert('Не удалось изменить филиал: '+(r.error?.message||'Филиал не найден или уже удалён.'));return}
+    await openAdminBusinessEditor(id,ownerId,returnTo);
+   }catch(e){qaydaAlert('Неожиданная ошибка изменения филиала: '+(e?.message||'попробуйте ещё раз.'))}
   });
   document.querySelectorAll('[data-delete-extra-branch]').forEach(btn=>btn.onclick=async()=>{
    if(!qaydaConfirm('Удалить этот дополнительный филиал?'))return;
-   const r=await supabaseClient.from('branches').delete().eq('id',btn.dataset.deleteExtraBranch).select('id').maybeSingle();
-   if(r.error||!r.data){qaydaAlert('Не удалось удалить филиал: '+(r.error?.message||'Филиал уже удалён или недоступен.'));return}
-   await openAdminBusinessEditor(id,ownerId,returnTo);
+   try{
+    const r=await supabaseClient.from('branches').delete().eq('id',btn.dataset.deleteExtraBranch).select('id').maybeSingle();
+    if(r.error||!r.data){qaydaAlert('Не удалось удалить филиал: '+(r.error?.message||'Филиал уже удалён или недоступен.'));return}
+    await openAdminBusinessEditor(id,ownerId,returnTo);
+   }catch(e){qaydaAlert('Неожиданная ошибка удаления филиала: '+(e?.message||'попробуйте ещё раз.'))}
   });
   document.querySelectorAll('[data-edit-service]').forEach(btn=>btn.onclick=async()=>{
    const item=services.find(x=>x.id===btn.dataset.editService);if(!item)return;
