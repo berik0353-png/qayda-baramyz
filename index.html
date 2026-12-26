@@ -705,7 +705,8 @@ async function openAdminProfile(userId, adminRows){
  const root=$('#adminOwnedBusinesses');
  if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
  if(!owned?.length){root.textContent='У этого пользователя пока нет организаций.';return}
- root.innerHTML=owned.map(x=>'<article class="card" style="margin:8px 0"><b>'+safeText(x.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(x.status))+' · Добавлена: '+(x.created_at?new Date(x.created_at).toLocaleDateString(qaydaDateLocale()):'—')+'</p>'+(x.phone?'<p class="meta">Телефон: '+safeText(x.phone)+'</p>':'')+'</article>').join('');
+ root.innerHTML=owned.map(x=>'<article class="card" style="margin:8px 0"><b>'+safeText(x.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(x.status))+' · Добавлена: '+(x.created_at?new Date(x.created_at).toLocaleDateString(qaydaDateLocale()):'—')+'</p>'+(x.phone?'<p class="meta">Телефон: '+safeText(x.phone)+'</p>':'')+'<button class="chip active" data-admin-profile-business="'+x.id+'">Открыть и редактировать карточку</button></article>').join('');
+ root.querySelectorAll('[data-admin-profile-business]').forEach(btn=>btn.onclick=()=>openAdminBusinessEditor(btn.dataset.adminProfileBusiness,null,()=>openAdminProfile(userId,adminRows)));
 }
 async function loadOwnerBusinesses(){
  const root=$('#ownerBusinesses');if(!root)return;
