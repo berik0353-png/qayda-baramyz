@@ -29,6 +29,7 @@
 <p id="adminMessage" class="meta" style="margin:0 0 14px"></p>
 <div class="card" style="margin:0 0 14px;padding:12px"><b>Безопасность аккаунта</b><p class="meta">При первом входе по приглашению установите свой постоянный пароль. Главный администратор его не видит.</p><input id="adminNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Новый пароль (не менее 8 символов)" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="adminNewPasswordConfirm" type="password" minlength="8" autocomplete="new-password" placeholder="Повторите новый пароль" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><button type="button" class="chip" id="saveAdminPassword">Установить / изменить пароль</button><p id="adminPasswordStatus" class="meta"></p></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+<button type="button" class="chip" id="loadAdminOverview" style="display:none">Обзор</button>
 <button type="button" class="chip active" id="loadPending">Заявки на проверку</button>
 <button type="button" class="chip" id="loadDirectory">Все организации</button>
 <button type="button" class="chip" id="loadEntrepreneurs" style="display:none">Предприниматели</button>
@@ -2955,8 +2956,10 @@ async function showAuth(session){
      $('#loadAdmins').style.display='none';
      $('#loadJournal').style.display='none';
      $('#loadBranding').style.display='none';
+     $('#loadAdminOverview').style.display='inline-block';
      $('#adminArea').style.display='block';
      $('#ownerArea').style.display='none';
+     await loadAdminOverview();
    }else{
      $('#businessForm').style.display='grid';
      $('#ownerArea').style.display='block';
@@ -2977,6 +2980,20 @@ async function showAuth(session){
 }
 
 // Панель администратора: все изменения дополнительно защищаются политиками RLS Supabase.
+Object.assign(QAYDA_TRANSLATIONS,{
+ "Обзор":["Шолу","Overview"],
+ "Рабочий стол обычного администратора":["Қарапайым әкімшінің жұмыс тақтасы","Regular administrator dashboard"],
+ "Сводка по каталогу Шымкента. Здесь доступны только рабочие инструменты обычного администратора.":["Шымкент каталогының қысқаша ақпараты. Мұнда қарапайым әкімшінің жұмыс құралдары ғана қолжетімді.","Shymkent directory overview. Only regular administrator work tools are available here."],
+ "Ожидают проверки":["Тексеруді күтуде","Awaiting review"],
+ "Требуют исправлений":["Түзетуді қажет етеді","Needs changes"],
+ "Активные организации":["Белсенді ұйымдар","Active organizations"],
+ "В архиве":["Мұрағатта","Archived"],
+ "Фото ожидают проверки":["Тексеруді күткен фотолар","Photos awaiting review"],
+ "Всего организаций":["Ұйымдардың жалпы саны","Total organizations"],
+ "Быстрый переход":["Жылдам өту","Quick links"],
+ "Проверка фотографий":["Фотосуреттерді тексеру","Photo review"],
+ "Обычный администратор может проверять заявки, вести карточки организаций, адреса, графики, услуги и фотографии. Управление администраторами, личными и банковскими данными предпринимателей, журналом и офертой остаётся только у главного администратора.":["Қарапайым әкімші өтінімдерді тексеріп, ұйым карточкаларын, мекенжайларды, жұмыс кестесін, қызметтер мен фотосуреттерді басқара алады. Әкімшілерді, кәсіпкерлердің жеке және банк деректерін, журнал мен офертаны тек бас әкімші басқарады.","A regular administrator can review applications and manage organization listings, addresses, hours, services and photos. Managing administrators, entrepreneurs’ private and banking details, the action log and terms remains restricted to the super administrator."]
+});
 function adminMessage(t){$('#adminContent').innerHTML=t}
 function safeText(v){return esc(v==null?'':v)}
 function qaydaStatusLabel(status){
@@ -3514,6 +3531,30 @@ async function loadAdminJournal(){
 Object.assign(QAYDA_TRANSLATIONS,{"Подробнее":["Толығырақ","Details"],"Адрес":["Мекенжай","Address"],"Адреса":["Мекенжайлар","Addresses"],"Описание":["Сипаттама","Description"],"Телефон":["Телефон","Phone"],"Построить маршрут":["Маршрут құру","Get directions"],"Закрыть":["Жабу","Close"],"Филиал ":["Филиал ","Branch "],"Организация":["Ұйым","Organization"]});
 Object.assign(QAYDA_TRANSLATIONS,{"Мои данные предпринимателя":["Кәсіпкердің жеке деректері","Entrepreneur details"],"Загружаем ваши данные…":["Деректеріңіз жүктелуде…","Loading your details…"],"Данные предпринимателя":["Кәсіпкер деректері","Entrepreneur details"],"Личные и юридические данные":["Жеке және заңды деректер","Personal and legal details"],"Форма бизнеса (ИП / ТОО)":["Кәсіпкерлік нысаны (ЖК / ЖШС)","Business type (sole proprietor / LLC)"],"Контактное лицо":["Байланыс тұлғасы","Contact person"],"Юридическое наименование":["Заңды атауы","Legal name"],"Личный телефон":["Жеке телефон","Private phone"],"Личная электронная почта":["Жеке электрондық пошта","Private email"],"Банковские реквизиты (не публикуются)":["Банк деректемелері (жарияланбайды)","Bank details (not public)"],"Публичное имя":["Жария аты","Public name"],"Публичный телефон":["Жария телефон","Public phone"],"Публичная почта":["Жария электрондық пошта","Public email"],"Показывать публичное имя":["Жария атты көрсету","Show public name"],"Показывать телефон":["Телефонды көрсету","Show phone"],"Показывать почту":["Электрондық поштаны көрсету","Show email"],"Сохранить данные":["Деректерді сақтау","Save details"],"Данные предпринимателя сохранены.":["Кәсіпкер деректері сақталды.","Entrepreneur details saved."]});
 Object.assign(QAYDA_TRANSLATIONS,{"Филиалы и адреса":["Филиалдар мен мекенжайлар","Branches and addresses"],"Услуги":["Қызметтер","Services"],"Фотографии всего":["Барлық фотосуреттер","Total photos"],"Фото ожидают проверки":["Тексеруді күткен фотолар","Photos awaiting review"],"Одобренные фото":["Мақұлданған фотолар","Approved photos"]});
+async function loadAdminOverview(){
+ adminMessage('Загружаем рабочий стол…');
+ const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+ if(userError||!user){adminMessage('Не удалось подтвердить аккаунт администратора.');return}
+ const {data:role,error:roleError}=await supabaseClient.from('admins').select('role,is_active').eq('user_id',user.id).maybeSingle();
+ if(roleError||!role||role.role!=='admin'||role.is_active===false){adminMessage('Недостаточно прав для этого раздела.');return}
+ const queries=await Promise.all([
+  supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status','pending'),
+  supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status','needs_changes'),
+  supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status','active').or('is_owner_paused.is.null,is_owner_paused.eq.false'),
+  supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status','archived'),
+  supabaseClient.from('business_photos').select('id',{count:'exact',head:true}).eq('status','pending'),
+  supabaseClient.from('businesses').select('id',{count:'exact',head:true})
+ ]);
+ const failed=queries.find(x=>x.error);
+ if(failed){adminMessage('Не удалось загрузить сводку: '+safeText(failed.error.message));return}
+ const n=i=>queries[i].count||0;
+ adminMessage('<div style="display:grid;gap:12px"><div><h3 style="margin:0 0 5px">Рабочий стол обычного администратора</h3><p class="meta" style="margin:0">Сводка по каталогу Шымкента. Здесь доступны только рабочие инструменты обычного администратора.</p></div><div class="cards"><article class="card"><b>Ожидают проверки</b><h2>'+n(0)+'</h2></article><article class="card"><b>Требуют исправлений</b><h2>'+n(1)+'</h2></article><article class="card"><b>Активные организации</b><h2>'+n(2)+'</h2></article><article class="card"><b>В архиве</b><h2>'+n(3)+'</h2></article><article class="card"><b>Фото ожидают проверки</b><h2>'+n(4)+'</h2></article><article class="card"><b>Всего организаций</b><h2>'+n(5)+'</h2></article></div><h3 style="margin:4px 0 0">Быстрый переход</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" id="overviewPending">Заявки на проверку</button><button class="chip" id="overviewDirectory">Все организации</button><button class="chip" id="overviewPhotos">Проверка фотографий</button><button class="chip" id="overviewCategories">Категории</button><button class="chip" id="overviewStats">Статистика</button></div><p class="meta">Обычный администратор может проверять заявки, вести карточки организаций, адреса, графики, услуги и фотографии. Управление администраторами, личными и банковскими данными предпринимателей, журналом и офертой остаётся только у главного администратора.</p></div>');
+ $('#overviewPending').onclick=loadPending;
+ $('#overviewDirectory').onclick=loadAdminDirectory;
+ $('#overviewPhotos').onclick=loadAdminPhotos;
+ $('#overviewCategories').onclick=loadAdminCategories;
+ $('#overviewStats').onclick=loadAdminStats;
+}
 async function loadAdminStats(){
  adminMessage('Загружаем статистику…');
  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
@@ -3943,6 +3984,7 @@ function setupAdminPanel(){
   $('#adminPasswordStatus').textContent='Пароль успешно установлен. Никто другой не может его просмотреть.';
   $('#saveAdminPassword').disabled=false;
  };
+ $('#loadAdminOverview').onclick=loadAdminOverview;
  $('#loadEntrepreneurs').onclick=loadEntrepreneurProfiles;
  $('#loadDirectory').onclick=loadAdminDirectory;
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
