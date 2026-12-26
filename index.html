@@ -667,10 +667,11 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    };
   }
   $('#addAdminBranch').onclick=async()=>{
-   const address=$('#newBranchAddress').value.trim(),phone=$('#newBranchPhone').value.trim();
+   const button=$('#addAdminBranch'),address=$('#newBranchAddress').value.trim(),phone=$('#newBranchPhone').value.trim();
    if(!address){qaydaAlert('Укажите адрес филиала.');return}
+   button.disabled=true;button.textContent='Добавляем…';
    const r=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null});
-   if(r.error){qaydaAlert('Не удалось добавить филиал: '+r.error.message);return}
+   if(r.error){qaydaAlert('Не удалось добавить филиал: '+r.error.message);button.disabled=false;button.textContent='Добавить филиал';return}
    await openAdminBusinessEditor(id,ownerId,returnTo);
   };
   document.querySelectorAll('[data-edit-extra-branch]').forEach(btn=>btn.onclick=async()=>{
@@ -706,11 +707,12 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    await openAdminBusinessEditor(id,ownerId,returnTo);
   });
   $('#addAdminService').onclick=async()=>{
-   const name=$('#newServiceName').value.trim(),price=$('#newServicePrice').value;
+   const button=$('#addAdminService'),name=$('#newServiceName').value.trim(),price=$('#newServicePrice').value;
    if(!name){qaydaAlert('Введите название услуги.');return}
    if(price!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){qaydaAlert('Цена должна быть числом не меньше нуля.');return}
+   button.disabled=true;button.textContent='Добавляем…';
    const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:$('#newServiceDescription').value.trim()||null});
-   if(r.error){qaydaAlert('Не удалось добавить услугу: '+r.error.message);return}
+   if(r.error){qaydaAlert('Не удалось добавить услугу: '+r.error.message);button.disabled=false;button.textContent='Добавить услугу';return}
    await openAdminBusinessEditor(id,ownerId,returnTo);
   };
   $('#uploadAdminPhoto').onclick=async()=>{
