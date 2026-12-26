@@ -238,7 +238,7 @@ async function loadAdminCategories(){
 }
 
 
-async async function loadEntrepreneurProfiles(){
+async function loadEntrepreneurProfiles(){
  adminMessage('Загружаем профили предпринимателей…');
  const {data,error}=await supabaseClient.from('entrepreneur_profiles')
   .select('user_id,contact_name,business_form,legal_name,iin_bin,private_phone,private_email,bank_name,iban,bik,public_contact_name,public_phone,public_email,show_contact_name,show_phone,show_email,updated_at')
