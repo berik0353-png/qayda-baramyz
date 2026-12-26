@@ -3370,9 +3370,10 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
      rows.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:all,opens_at:off||all?null:opens,closes_at:off||all?null:closes,break_start:null,break_end:null});
     }
     $('#saveAdminWorkingHours').disabled=true;$('#adminHoursStatus').textContent='Сохраняем график…';
-    const saved=await supabaseClient.from('branch_working_hours').upsert(rows,{onConflict:'branch_id,day_of_week'});
+    const saved=await supabaseClient.from('branch_working_hours').upsert(rows,{onConflict:'branch_id,day_of_week'}).select('id,day_of_week');
     if(saved.error){$('#adminHoursStatus').textContent='Ошибка сохранения: '+saved.error.message}
-    else $('#adminHoursStatus').textContent='График выбранного филиала сохранён.';
+    else if(!saved.data||saved.data.length!==7){$('#adminHoursStatus').textContent='Сохранены не все дни графика. Проверьте права доступа и повторите попытку.'}
+    else $('#adminHoursStatus').textContent='График выбранного филиала сохранён: все 7 дней подтверждены.';
     $('#saveAdminWorkingHours').disabled=false;
    };
   }
@@ -3421,8 +3422,8 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    if(!name){qaydaAlert('Введите название услуги.');return}
    if(price!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){qaydaAlert('Цена должна быть числом не меньше нуля.');return}
    button.disabled=true;button.textContent='Добавляем…';
-   const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:$('#newServiceDescription').value.trim()||null});
-   if(r.error){qaydaAlert('Не удалось добавить услугу: '+r.error.message);button.disabled=false;button.textContent='Добавить услугу';return}
+   const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:$('#newServiceDescription').value.trim()||null}).select('id').maybeSingle();
+   if(r.error||!r.data){qaydaAlert('Не удалось добавить услугу: '+(r.error?.message||'Запись услуги не создана.'));button.disabled=false;button.textContent='Добавить услугу';return}
    await openAdminBusinessEditor(id,ownerId,returnTo);
   };
   $('#uploadAdminPhoto').onclick=async()=>{
