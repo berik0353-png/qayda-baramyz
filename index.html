@@ -3444,10 +3444,10 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
    if(up.error){$('#adminPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;button.disabled=false;return}
    $('#adminPhotoStatus').textContent='Сохраняем запись фотографии…';
-   const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id});
-   if(ins.error){
+   const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id}).select('id').maybeSingle();
+   if(ins.error||!ins.data){
     const cleanup=await bucket.remove([path]);
-    $('#adminPhotoStatus').textContent='Не удалось сохранить фото в каталоге: '+ins.error.message+(cleanup.error?' Файл остался в хранилище: '+cleanup.error.message:' Загруженный файл удалён из хранилища.');
+    $('#adminPhotoStatus').textContent='Не удалось сохранить фото в каталоге: '+(ins.error?.message||'Запись фотографии не создана.')+(cleanup.error?' Файл остался в хранилище: '+cleanup.error.message:' Загруженный файл удалён из хранилища.');
     button.disabled=false;return;
    }
    $('#adminPhotoStatus').textContent='Фото загружено и отправлено на проверку.';
