@@ -263,7 +263,7 @@ async function loadAdminManagement(){
 async function openAdminProfile(userId, adminRows){
  const a=(adminRows||[]).find(x=>x.user_id===userId);
  if(!a){adminMessage('Администратор не найден. <button class="chip" id="backAdminList">Назад к списку</button>');$('#backAdminList').onclick=loadAdminManagement;return}
- adminMessage('<button class="chip" id="backAdminList">← Назад к списку</button><div class="card" style="margin-top:12px"><h3 style="margin-top:0">Профиль администратора</h3><p><b>Email:</b> '+safeText(a.email)+'</p><p><b>Роль:</b> '+safeText(a.role)+'</p><p><b>Статус:</b> '+(a.is_active?'Активен':'Заблокирован')+'</p><p><b>Дата регистрации:</b> '+(a.created_at?new Date(a.created_at).toLocaleString('ru-RU'):'Не указана')+'</p>'+(a.role==='admin'?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip" id="profileToggleAdmin">'+(a.is_active?'Заблокировать':'Разблокировать')+'</button><button class="chip" id="profileRevokeAdmin">Снять полномочия</button></div>':'<p class="meta">Главный администратор — защищённая учётная запись. Изменение его прав недоступно.</p>')+'</div><h3>Организации этого пользователя</h3><div id="adminOwnedBusinesses" class="notice">Загружаем организации…</div>');
+ adminMessage('<button class="chip" id="backAdminList">← Назад к списку</button><div class="card" style="margin-top:12px"><h3 style="margin-top:0">Профиль администратора</h3><p><b>Email:</b> '+safeText(a.email)+'</p><p><b>Роль:</b> '+safeText(a.role)+'</p><p><b>Статус:</b> '+(a.is_active?'Активен':'Заблокирован')+'</p><p><b>Дата регистрации:</b> '+(a.created_at?new Date(a.created_at).toLocaleString('ru-RU'):'Не указана')+'</p>'+(a.role==='admin'?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip" id="profileToggleAdmin">'+(a.is_active?'Заблокировать':'Разблокировать')+'</button><button class="chip" id="profileResetAdminPassword">Отправить ссылку для восстановления пароля</button><button class="chip" id="profileRevokeAdmin">Снять полномочия</button></div>':'<p class="meta">Главный администратор — защищённая учётная запись. Изменение его прав недоступно.</p>')+'</div><h3>Организации этого пользователя</h3><div id="adminOwnedBusinesses" class="notice">Загружаем организации…</div>');
  $('#backAdminList').onclick=loadAdminManagement;
  if(a.role==='admin'){
   $('#profileToggleAdmin').onclick=async()=>{
@@ -272,6 +272,12 @@ async function openAdminProfile(userId, adminRows){
    const r=await supabaseClient.rpc('qayda_admin_set_active',{p_user_id:userId,p_active:active});
    if(r.error){alert('Ошибка: '+r.error.message);return}
    await loadAdminManagement();
+  };
+  $('#profileResetAdminPassword').onclick=async()=>{
+   if(!confirm('Отправить '+a.email+' письмо со ссылкой для безопасного восстановления пароля?'))return;
+   const r=await supabaseClient.auth.resetPasswordForEmail(a.email,{redirectTo:window.location.origin});
+   if(r.error){alert('Не удалось отправить письмо: '+r.error.message);return}
+   alert('Если адрес зарегистрирован и настройки почты позволяют отправку, письмо со ссылкой для восстановления отправлено.');
   };
   $('#profileRevokeAdmin').onclick=async()=>{
    if(!confirm('Снять полномочия обычного администратора?'))return;
