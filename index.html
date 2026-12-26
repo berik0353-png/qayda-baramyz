@@ -708,23 +708,39 @@ async function loadAdminTerms(){
  if(error){adminMessage('Ошибка загрузки документов: '+safeText(error.message));return}
  const docs=data||[];
  let editingId=null;
+ const START='[[OPERATOR_DATA_START]]',END='[[OPERATOR_DATA_END]]';
+ const readOperator=body=>{
+  const m=String(body||'').match(/\[\[OPERATOR_DATA_START\]\]([\s\S]*?)\[\[OPERATOR_DATA_END\]\]/);
+  const block=m?m[1]:String(body||'');
+  const get=key=>{const x=block.match(new RegExp('^'+key+':\\s*(.*)$','m'));return x?x[1].trim():''};
+  return {name:get('Наименование'),id:get('ИИН\\/БИН'),address:get('Юридический адрес'),phone:get('Телефон'),email:get('Email')};
+ };
+ const cleanBody=body=>String(body||'').replace(/\[\[OPERATOR_DATA_START\]\][\s\S]*?\[\[OPERATOR_DATA_END\]\]/g,'').trim();
+ const withOperator=(body,o)=>{
+  const values=[['Наименование',o.name],['ИИН/БИН',o.id],['Юридический адрес',o.address],['Телефон',o.phone],['Email',o.email]];
+  const block=START+'\nОператор платформы:\n'+values.map(([k,v])=>k+': '+v.trim()).join('\n')+'\n'+END;
+  return cleanBody(body)+'\n\n'+block;
+ };
+ const rows=docs.map(d=>'<article class="card" style="margin:9px 0"><b>'+safeText(d.title)+'</b><p class="meta">Версия '+safeText(d.version)+' · '+(d.is_current?'ДЕЙСТВУЕТ':d.published_at?'Опубликована ранее':'Черновик')+' · '+(d.published_at?new Date(d.published_at).toLocaleString(qaydaDateLocale()):'не опубликована')+'</p>'+(d.published_at?'<span class="meta">Опубликованная версия — только для чтения</span>':'<button class="chip" data-edit-terms="'+d.id+'">Редактировать черновик</button>')+' '+(!d.is_current&&!d.published_at?'<button class="chip active" data-publish-terms="'+d.id+'">Опубликовать</button>':'')+'</article>').join('');
  const render=()=>{
-  const rows=docs.map(d=>'<article class="card" style="margin:9px 0"><b>'+safeText(d.title)+'</b><p class="meta">Версия '+safeText(d.version)+' · '+(d.is_current?'ДЕЙСТВУЕТ':d.published_at?'Опубликована ранее':'Черновик')+' · '+(d.published_at?new Date(d.published_at).toLocaleString(qaydaDateLocale()):'не опубликована')+'</p>'+(d.published_at?'<span class="meta">Опубликованная версия — только для чтения</span>':'<button class="chip" data-edit-terms="'+d.id+'">Редактировать черновик</button>')+' '+(!d.is_current&&!d.published_at?'<button class="chip active" data-publish-terms="'+d.id+'">Опубликовать</button>':'')+'</article>').join('');
-  adminMessage('<div style="display:grid;gap:10px"><h3>Управление офертой</h3><p class="meta">Публикуйте только после заполнения реквизитов оператора, добавления Политики конфиденциальности и юридической проверки. Опубликованные документы нельзя редактировать.</p><div class="card"><h3 id="termsEditorHeading" style="margin-top:0">Создать черновик</h3><label>Версия</label><input id="termsVersion" maxlength="40" placeholder="Например, 1.1" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Название документа</label><input id="termsTitle" maxlength="200" placeholder="Публичная оферта «Қайда барамыз?»" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Полный текст документа</label><textarea id="termsBody" rows="14" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px;box-sizing:border-box" placeholder="Вставьте полный текст оферты…"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" id="saveTermsDraft">Сохранить черновик</button><button class="chip" id="cancelTermsEdit" style="display:none">Отменить редактирование</button></div><p id="termsEditorStatus" class="meta" aria-live="polite"></p></div><h3>Документы ('+docs.length+')</h3>'+(rows||'<p>Документов пока нет.</p>')+'</div>');
+  adminMessage('<div style="display:grid;gap:10px"><h3>Управление офертой</h3><p class="meta">Здесь можно заранее заполнить реквизиты оператора. Они сохраняются вместе с черновиком и автоматически добавляются в текст документа. Действующую оферту можно будет опубликовать позже, после юридической проверки.</p><div class="card"><h3 id="termsEditorHeading" style="margin-top:0">Создать черновик</h3><label>Версия</label><input id="termsVersion" maxlength="40" placeholder="Например, 1.1" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Название документа</label><input id="termsTitle" maxlength="200" placeholder="Публичная оферта «Қайда барамыз?»" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><h4>Данные оператора платформы</h4><label>Полное наименование ИП / ТОО или ФИО оператора</label><input id="operatorName" maxlength="250" placeholder="Например, ИП Фамилия Имя Отчество" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>ИИН / БИН</label><input id="operatorId" maxlength="12" inputmode="numeric" placeholder="12 цифр" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Юридический адрес</label><input id="operatorAddress" maxlength="300" placeholder="Юридический адрес оператора" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Контактный телефон</label><input id="operatorPhone" maxlength="40" placeholder="+7 ..." style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Контактный email</label><input id="operatorEmail" maxlength="254" type="email" placeholder="name@example.com" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Полный текст оферты</label><textarea id="termsBody" rows="14" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px;box-sizing:border-box" placeholder="Вставьте полный текст оферты…"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" id="saveTermsDraft">Сохранить черновик</button><button class="chip" id="cancelTermsEdit" style="display:none">Отменить редактирование</button></div><p id="termsEditorStatus" class="meta" aria-live="polite"></p></div><h3>Документы ('+docs.length+')</h3>'+(rows||'<p>Документов пока нет.</p>')+'</div>');
   if(editingId){
    const d=docs.find(x=>x.id===editingId);
    if(d){
+    const o=readOperator(d.body);
     $('#termsEditorHeading').textContent='Редактировать черновик · версия '+d.version;
     $('#termsVersion').value=d.version;$('#termsVersion').disabled=true;
-    $('#termsTitle').value=d.title;$('#termsBody').value=d.body;
+    $('#termsTitle').value=d.title;$('#termsBody').value=cleanBody(d.body);
+    $('#operatorName').value=o.name;$('#operatorId').value=o.id;$('#operatorAddress').value=o.address;$('#operatorPhone').value=o.phone;$('#operatorEmail').value=o.email;
     $('#cancelTermsEdit').style.display='inline-block';
    }
   }
   $('#cancelTermsEdit').onclick=()=>{editingId=null;render()};
   $('#saveTermsDraft').onclick=async()=>{
-   const version=$('#termsVersion').value.trim(),title=$('#termsTitle').value.trim(),body=$('#termsBody').value.trim();
+   const version=$('#termsVersion').value.trim(),title=$('#termsTitle').value.trim();
+   const body=withOperator($('#termsBody').value.trim(),{name:$('#operatorName').value.trim(),id:$('#operatorId').value.trim(),address:$('#operatorAddress').value.trim(),phone:$('#operatorPhone').value.trim(),email:$('#operatorEmail').value.trim()});
    if(!editingId&&!version){$('#termsEditorStatus').textContent='Укажите номер версии.';return}
-   if(!title||body.length<100){$('#termsEditorStatus').textContent='Укажите название и полный текст не короче 100 символов.';return}
+   if(!title||cleanBody(body).length<100){$('#termsEditorStatus').textContent='Укажите название и полный текст не короче 100 символов.';return}
    const btn=$('#saveTermsDraft');btn.disabled=true;$('#termsEditorStatus').textContent='Сохраняем…';
    let result;
    if(editingId){
@@ -741,7 +757,7 @@ async function loadAdminTerms(){
   document.querySelectorAll('[data-edit-terms]').forEach(btn=>btn.onclick=()=>{editingId=btn.dataset.editTerms;render();window.scrollTo({top:$('#adminContent').getBoundingClientRect().top+window.scrollY,behavior:'smooth'})});
   document.querySelectorAll('[data-publish-terms]').forEach(btn=>btn.onclick=async()=>{
    const d=docs.find(x=>x.id===btn.dataset.publishTerms);if(!d)return;
-   if(d.body.length<100||/НЕ ПУБЛИКОВАТЬ|\[указать/i.test(d.body)){qaydaAlert('Документ содержит незаполненные поля или не прошёл минимальную проверку. Заполните реквизиты, добавьте Политику конфиденциальности и проведите юридическую проверку.');return}
+   if(d.body.length<100||/НЕ ПУБЛИКОВАТЬ|\[указать|\[\[OPERATOR_DATA_START\]\][\s\S]*?(Наименование: ?$|ИИН\/БИН: ?$|Юридический адрес: ?$|Телефон: ?$|Email: ?$)/i.test(d.body)){qaydaAlert('Документ содержит незаполненные поля. Заполните реквизиты оператора, добавьте Политику конфиденциальности и проведите юридическую проверку.');return}
    if(!qaydaConfirm('Опубликовать версию '+d.version+'? Текущая версия перестанет действовать.'))return;
    const published=await supabaseClient.rpc('publish_terms_document',{p_document_id:d.id});
    if(published.error){qaydaAlert('Не удалось опубликовать: '+published.error.message);return}
