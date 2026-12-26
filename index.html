@@ -20,7 +20,13 @@
 <div id="signedArea" style="display:none"><p id="signedEmail" class="meta"></p><button id="signOut" class="chip">Выйти</button>
 <div id="adminArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff">
 <h3 id="adminTitle" style="margin:0 0 8px">Панель администратора</h3>
-<p id="adminMessage" class="meta" style="margin:0"></p>
+<p id="adminMessage" class="meta" style="margin:0 0 14px"></p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+<button type="button" class="chip active" id="loadPending">Заявки на проверку</button>
+<button type="button" class="chip" id="loadCategories">Категории</button>
+<button type="button" class="chip" id="loadStats">Статистика</button>
+</div>
+<div id="adminContent" class="notice">Выберите раздел управления.</div>
 </div>
 <form id="businessForm" style="margin-top:16px;display:grid;gap:10px">
 <h3>Добавить организацию</h3>
@@ -79,10 +85,12 @@ async function showAuth(session){
      .maybeSingle();
    if(error) throw error;
    if(admin?.role==='super_admin'){
+     setupAdminPanel();
      $('#adminTitle').textContent='Панель главного администратора';
      $('#adminMessage').textContent='Вход распознан как super_admin. Здесь пока отображается подтверждение роли; инструменты управления нужно подключить отдельно.';
      $('#adminArea').style.display='block';
    }else if(admin?.role==='admin'){
+     setupAdminPanel();
      $('#adminTitle').textContent='Панель администратора';
      $('#adminMessage').textContent='Вход распознан как admin. Здесь пока отображается подтверждение роли; инструменты модерации нужно подключить отдельно.';
      $('#adminArea').style.display='block';
@@ -96,6 +104,66 @@ async function showAuth(session){
    $('#authStatus').textContent='Не удалось проверить роль администратора: '+(e.message||'ошибка доступа к admins')+'. Оставлен кабинет предпринимателя.';
  }
 }
+
+// Панель администратора: все изменения дополнительно защищаются политиками RLS Supabase.
+function adminMessage(t){$('#adminContent').innerHTML=t}
+function safeText(v){return esc(v==null?'':v)}
+async function loadPending(){
+ adminMessage('Загружаем заявки…');
+ const {data,error}=await supabaseClient.from('businesses')
+  .select('id,name,description,phone,category_id,status,created_at,branches(city,address,phone)')
+  .in('status',['pending','rejected']).order('created_at',{ascending:false});
+ if(error){adminMessage('Не удалось загрузить заявки: '+safeText(error.message));return}
+ if(!data?.length){adminMessage('Заявок на проверку нет.');return}
+ const rows=data.map(b=>{
+  const br=(b.branches||[])[0];const cat=categories.find(x=>x.id===b.category_id);
+  return '<article class="card" style="margin:10px 0"><span class="tag">'+safeText(b.status==='pending'?'Ожидает проверки':'Отклонена')+'</span><h3>'+safeText(b.name)+'</h3><p class="desc">'+safeText(b.description)+'</p><p class="meta">'+safeText(cat?.name_ru||'Без категории')+' · '+safeText(br?.city||'Шымкент')+', '+safeText(br?.address||'Адрес не указан')+'</p><p class="meta">'+safeText(b.phone||br?.phone||'Телефон не указан')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-approve="'+b.id+'">Одобрить</button><button class="chip" data-reject="'+b.id+'">Отклонить</button></div></article>';
+ }).join('');
+ adminMessage(rows);
+ document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.approve,'active'));
+ document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.reject,'rejected'));
+}
+async function reviewBusiness(id,status){
+ let reason=null;
+ if(status==='rejected'){reason=prompt('Укажите причину отклонения заявки:');if(!reason||!reason.trim()){alert('Для отклонения нужна причина.');return}reason=reason.trim()}
+ const {data:{user}}=await supabaseClient.auth.getUser();
+ const patch={status,reviewed_by:user.id,reviewed_at:new Date().toISOString(),correction_reason:reason};
+ const {error}=await supabaseClient.from('businesses').update(patch).eq('id',id);
+ if(error){alert('Не удалось сохранить решение: '+error.message);return}
+ await loadPending();
+}
+async function loadAdminCategories(){
+ adminMessage('Загружаем категории…');
+ const {data,error}=await supabaseClient.from('categories').select('id,name_ru,name_kk,slug,parent_id').order('name_ru');
+ if(error){adminMessage('Не удалось загрузить категории: '+safeText(error.message));return}
+ const html='<div style="display:grid;gap:10px"><h3 style="margin:0">Добавить категорию</h3><input id="newCatRu" placeholder="Название на русском" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatKk" placeholder="Название на казахском (необязательно)" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatSlug" placeholder="slug, например cafes" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><button class="chip active" id="addCategory">Добавить категорию</button><h3>Существующие категории ('+data.length+')</h3>'+data.map(x=>'<div class="card"><b>'+safeText(x.name_ru)+'</b><p class="meta">'+safeText(x.slug)+'</p><button class="chip" data-delcat="'+x.id+'">Удалить</button></div>').join('')+'</div>';
+ adminMessage(html);
+ $('#addCategory').onclick=async()=>{
+  const name_ru=$('#newCatRu').value.trim(),name_kk=$('#newCatKk').value.trim()||null,slug=$('#newCatSlug').value.trim();
+  if(!name_ru||!slug){alert('Заполните русское название и slug.');return}
+  const {error}=await supabaseClient.from('categories').insert({name_ru,name_kk,slug});
+  if(error){alert('Не удалось добавить: '+error.message);return}
+  const {data:cr}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk').order('name_ru');categories=cr||[];renderCategories();await loadAdminCategories();
+ };
+ document.querySelectorAll('[data-delcat]').forEach(b=>b.onclick=async()=>{
+  if(!confirm('Удалить категорию? Если к ней привязаны организации или подкатегории, база может запретить удаление.'))return;
+  const {error}=await supabaseClient.from('categories').delete().eq('id',b.dataset.delcat);
+  if(error){alert('Не удалось удалить: '+error.message);return}
+  const {data:cr}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk').order('name_ru');categories=cr||[];renderCategories();await loadAdminCategories();
+ });
+}
+async function loadAdminStats(){
+ adminMessage('Загружаем статистику…');
+ const statuses=['active','pending','rejected','archived'];const counts={};
+ for(const s of statuses){const {count,error}=await supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status',s);if(error){adminMessage('Ошибка статистики: '+safeText(error.message));return}counts[s]=count||0}
+ const {count:catCount,error:catError}=await supabaseClient.from('categories').select('id',{count:'exact',head:true});
+ if(catError){adminMessage('Ошибка статистики категорий: '+safeText(catError.message));return}
+ adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><p>Активных организаций: <b>'+counts.active+'</b></p><p>Ожидают проверки: <b>'+counts.pending+'</b></p><p>Отклонено: <b>'+counts.rejected+'</b></p><p>В архиве: <b>'+counts.archived+'</b></p><p>Категорий: <b>'+(catCount||0)+'</b></p>');
+}
+function setupAdminPanel(){
+ $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;
+}
+
 async function addBusiness(ev){
   ev.preventDefault();
 
