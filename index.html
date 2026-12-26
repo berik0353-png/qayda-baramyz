@@ -384,10 +384,12 @@ async function loadAdminPhotos(){
  if(orgError){adminMessage('Фотографии загружены, но не удалось получить названия организаций: '+safeText(orgError.message));return}
  const names={};(orgs||[]).forEach(x=>names[x.id]=x.name);
  const bucket=supabaseClient.storage.from('business-photos');
- adminMessage(photos.map(p=>{
-  const url=bucket.getPublicUrl(p.storage_path).data.publicUrl;
-  return '<article class="card" style="margin:10px 0"><h3>'+safeText(names[p.business_id]||'Организация')+'</h3><img src="'+safeText(url)+'" alt="Фото организации" loading="lazy" style="width:100%;max-height:280px;object-fit:contain;background:#eef2f0;border-radius:12px"><p class="meta">Загружено: '+(p.created_at?new Date(p.created_at).toLocaleString('ru-RU'):'—')+(p.is_primary?' · Предлагается как главное фото':'')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-photo-approve="'+p.id+'">Одобрить</button><button class="chip" data-photo-reject="'+p.id+'">Отклонить</button></div></article>';
- }).join(''));
+ const signed=await Promise.all(photos.map(p=>bucket.createSignedUrl(p.storage_path,600)));
+ const cards=photos.map((p,i)=>{
+  const url=signed[i]?.data?.signedUrl;
+  return '<article class="card" style="margin:10px 0"><h3>'+safeText(names[p.business_id]||'Организация')+'</h3>'+(url?'<img src="'+safeText(url)+'" alt="Фото организации" loading="lazy" style="width:100%;max-height:280px;object-fit:contain;background:#eef2f0;border-radius:12px">':'<p class="meta">Не удалось получить временную ссылку на фото.</p>')+'<p class="meta">Загружено: '+(p.created_at?new Date(p.created_at).toLocaleString('ru-RU'):'—')+(p.is_primary?' · Предлагается как главное фото':'')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-photo-approve="'+p.id+'">Одобрить</button><button class="chip" data-photo-reject="'+p.id+'">Отклонить</button></div></article>';
+ }).join('');
+ adminMessage(cards);
  document.querySelectorAll('[data-photo-approve]').forEach(b=>b.onclick=()=>moderatePhoto(b.dataset.photoApprove,'approved'));
  document.querySelectorAll('[data-photo-reject]').forEach(b=>b.onclick=()=>moderatePhoto(b.dataset.photoReject,'rejected'));
 }
