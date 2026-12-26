@@ -3481,7 +3481,14 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
     $('#adminPhotoStatus').textContent='Фото загружено и отправлено на проверку.';
     $('#adminPhotoFile').value='';
    }catch(e){
-    $('#adminPhotoStatus').textContent='Неожиданная ошибка загрузки фото: '+safeText(e?.message||'попробуйте ещё раз.');
+    let cleanupNote='';
+    if(uploadedPath){
+     try{
+      const cleanup=await supabaseClient.storage.from('business-photos').remove([uploadedPath]);
+      cleanupNote=cleanup.error?' Файл остался в хранилище: '+cleanup.error.message:' Незавершённая загрузка очищена.';
+     }catch(cleanupError){cleanupNote=' Не удалось проверить очистку файла в хранилище.'}
+    }
+    $('#adminPhotoStatus').textContent='Неожиданная ошибка загрузки фото: '+safeText(e?.message||'попробуйте ещё раз.')+safeText(cleanupNote);
    }finally{
     button.disabled=false;
    }
