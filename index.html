@@ -703,18 +703,29 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    await openAdminBusinessEditor(id,ownerId,returnTo);
   };
   $('#uploadAdminPhoto').onclick=async()=>{
-   const file=$('#adminPhotoFile').files[0];if(!file){$('#adminPhotoStatus').textContent='Выберите файл.';return}
+   const file=$('#adminPhotoFile').files[0];
+   if(!file){$('#adminPhotoStatus').textContent='Выберите файл.';return}
    if(file.size>8*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type)){ $('#adminPhotoStatus').textContent='Допустимы JPG, PNG или WEBP до 8 МБ.';return}
-   const {data:{user}}=await supabaseClient.auth.getUser();
+   const button=$('#uploadAdminPhoto');
+   button.disabled=true;$('#adminPhotoStatus').textContent='Проверяем вход…';
+   const {data:{user},error:authError}=await supabaseClient.auth.getUser();
+   if(authError||!user){$('#adminPhotoStatus').textContent='Не удалось подтвердить аккаунт администратора.';button.disabled=false;return}
    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
    const path=id+'/'+Date.now()+'_'+safeName;
-   $('#adminPhotoStatus').textContent='Загружаем…';
+   $('#adminPhotoStatus').textContent='Загружаем файл…';
    const bucket=supabaseClient.storage.from('business-photos');
    const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
-   if(up.error){$('#adminPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;return}
+   if(up.error){$('#adminPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;button.disabled=false;return}
+   $('#adminPhotoStatus').textContent='Сохраняем запись фотографии…';
    const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id});
-   if(ins.error){$('#adminPhotoStatus').textContent='Файл загружен, но запись фото не создана: '+ins.error.message;return}
+   if(ins.error){
+    const cleanup=await bucket.remove([path]);
+    $('#adminPhotoStatus').textContent='Не удалось сохранить фото в каталоге: '+ins.error.message+(cleanup.error?' Файл остался в хранилище: '+cleanup.error.message:' Загруженный файл удалён из хранилища.');
+    button.disabled=false;return;
+   }
    $('#adminPhotoStatus').textContent='Фото загружено и отправлено на проверку.';
+   $('#adminPhotoFile').value='';
+   button.disabled=false;
   };
  }
 }
