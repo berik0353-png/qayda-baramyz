@@ -3132,15 +3132,13 @@ async function reviewBusiness(id,status,expectedStatus){
  $('#addCategory').onclick=async()=>{
   const name_ru=$('#newCatRu').value.trim(),name_kk=$('#newCatKk').value.trim(),name_en=$('#newCatEn').value.trim(),slug=$('#newCatSlug').value.trim(),parent_id=$('#newCatParent').value||null;
   if(!name_ru||!name_kk||!name_en||!slug){qaydaAlert(qaydaLanguage==='kk'?'Үш тілдегі атаулар мен slug толтырылуы керек.':qaydaLanguage==='en'?'Enter all three names and the slug.':'Заполните названия на трёх языках и slug.');return}
-  let createdCategory;
   try{
    const created=await supabaseClient.from('categories').insert({name_ru,name_kk,name_en,slug,parent_id}).select('id').maybeSingle();
    if(created.error||!created.data){qaydaAlert('Не удалось добавить категорию: '+(created.error?.message||'Созданная запись не подтверждена.'));return}
-   createdCategory=created.data;
-  }catch(e){qaydaAlert('Неожиданная ошибка добавления категории: '+(e?.message||'попробуйте ещё раз.'));return}
-  const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru');
-  if(reloadError){adminMessage('Категория добавлена, но список не обновлён: '+safeText(reloadError.message));return}
-  categories=cr||[];renderCategories();await loadAdminCategories();
+   const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru');
+   if(reloadError){adminMessage('Категория добавлена, но список не обновлён: '+safeText(reloadError.message));return}
+   categories=cr||[];renderCategories();await loadAdminCategories();
+  }catch(e){qaydaAlert('Неожиданная ошибка добавления категории: '+(e?.message||'попробуйте ещё раз.'))}
  };
  document.querySelectorAll('[data-editcat]').forEach(b=>b.onclick=async()=>{
   const item=data.find(x=>x.id===b.dataset.editcat);if(!item)return;
