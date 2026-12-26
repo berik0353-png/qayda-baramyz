@@ -3533,7 +3533,7 @@ async function loadAdminStats(){
   supabaseClient.from('services').select('id',{count:'exact',head:true}),
   supabaseClient.from('business_photos').select('id',{count:'exact',head:true}).eq('status','pending'),
   supabaseClient.from('business_photos').select('id',{count:'exact',head:true}).eq('status','approved'),
-  supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status','active').eq('is_owner_paused',false),
+  supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status','active').or('is_owner_paused.is.null,is_owner_paused.eq.false'),
   supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status','active').eq('is_owner_paused',true),
   ...(isSuperAdmin?[
    supabaseClient.from('entrepreneur_profiles').select('user_id',{count:'exact',head:true}),
