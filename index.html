@@ -3977,6 +3977,8 @@ async function openOwnerBusinessEditor(id,items){
    if(r.error){$('#ownerWorkingHours').textContent='Не удалось загрузить график: '+r.error.message;return}
    const map=Object.fromEntries((r.data||[]).map(x=>[x.day_of_week,x]));
    $('#ownerWorkingHours').innerHTML=dayNames.map((day,i)=>{const d=(i+1)%7,h=map[d]||{};return '<div class="notice" style="margin:6px 0;padding:9px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label><input type="checkbox" data-owner-hours-off="'+d+'" '+(h.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-owner-hours-24="'+d+'" '+(h.is_24_hours?'checked':'')+'> 24/7</label><input type="time" data-owner-hours-open="'+d+'" value="'+safeText((h.opens_at||'09:00').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" data-owner-hours-close="'+d+'" value="'+safeText((h.closes_at||'18:00').slice(0,5))+'" style="padding:7px;width:110px"></div></div>'}).join('');
+   document.querySelectorAll('[data-owner-hours-off]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-owner-hours-24="'+el.dataset.ownerHoursOff+'"]').checked=false});
+   document.querySelectorAll('[data-owner-hours-24]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-owner-hours-off="'+el.dataset.ownerHours24+'"]').checked=false});
   };
   $('#ownerHoursBranch').onchange=loadHours;await loadHours();
   $('#saveOwnerWorkingHours').onclick=async()=>{
@@ -3984,7 +3986,8 @@ async function openOwnerBusinessEditor(id,items){
    for(const d of [1,2,3,4,5,6,0]){
     const off=document.querySelector('[data-owner-hours-off="'+d+'"]').checked,all=document.querySelector('[data-owner-hours-24="'+d+'"]').checked;
     const opens=document.querySelector('[data-owner-hours-open="'+d+'"]').value,closes=document.querySelector('[data-owner-hours-close="'+d+'"]').value;
-    if(!off&&!all&&(!opens||!closes||opens>=closes)){$('#ownerHoursStatus').textContent='Закрытие должно быть позже открытия.';return}
+    if(off&&all){$('#ownerHoursStatus').textContent='Нельзя одновременно выбрать выходной и режим 24/7.';return}
+    if(!off&&!all&&(!opens||!closes||opens===closes)){$('#ownerHoursStatus').textContent='Укажите корректное время открытия и закрытия.';return}
     rows.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:all,opens_at:off||all?null:opens,closes_at:off||all?null:closes,break_start:null,break_end:null});
    }
    const button=$('#saveOwnerWorkingHours');button.disabled=true;$('#ownerHoursStatus').textContent='Сохраняем график…';
