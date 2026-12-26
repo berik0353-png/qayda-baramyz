@@ -10,8 +10,8 @@
 <body>
 <header class="top"><div class="wrap"><div class="brand">ШЫМКЕНТ · ҚАЗАҚСТАН</div><div class="hero">Қайда барамыз?</div><p class="sub">Қаладағы орындар мен қызметтер — бір жерден.</p><div class="search"><input id="q" placeholder="Мысалы: кафе, сауна, стоматология…" aria-label="Поиск"><button id="searchBtn">Найти</button></div></div></header>
 <main class="wrap"><section class="section"><h2>Категории</h2><div id="categories" class="chips"><span class="meta">Загружаем категории…</span></div></section><section class="section"><h2>Места и услуги</h2><p id="status" class="meta">Подключаемся к базе данных…</p><div id="cards" class="cards"></div></section><section class="section" style="background:white;border:1px solid #e5ebe8;border-radius:16px;padding:16px;margin-top:28px">
-<h2>Кабинет предпринимателя</h2>
-<p class="meta">Зарегистрируйтесь или войдите, чтобы добавить организацию. Новые карточки отправляются на проверку.</p>
+<h2 id="ownerCabinetHeading">Кабинет предпринимателя</h2>
+<p id="ownerCabinetIntro" class="meta">Зарегистрируйтесь или войдите, чтобы добавить организацию. Новые карточки отправляются на проверку.</p>
 <div id="authArea" style="display:flex;gap:8px;flex-wrap:wrap">
 <input id="email" type="email" placeholder="Электронная почта" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px;flex:1;min-width:180px">
 <input id="password" type="password" placeholder="Пароль (не менее 6 символов)" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px;flex:1;min-width:180px">
@@ -82,6 +82,8 @@ async function showAuth(session){
  $('#businessForm').style.display='none';
  $('#adminArea').style.display='none';
  $('#ownerArea').style.display='none';
+ $('#ownerCabinetHeading').style.display='none';
+ $('#ownerCabinetIntro').style.display='none';
  try{
    const {data:admin,error}=await supabaseClient
      .from('admins')
@@ -97,6 +99,8 @@ async function showAuth(session){
      $('#loadAdmins').style.display='inline-block';
      $('#adminArea').style.display='block';
      $('#ownerArea').style.display='none';
+     $('#ownerCabinetHeading').style.display='none';
+     $('#ownerCabinetIntro').style.display='none';
    }else if(admin?.role==='admin'){
      setupAdminPanel();
      $('#adminTitle').textContent='Панель администратора';
@@ -107,12 +111,16 @@ async function showAuth(session){
    }else{
      $('#businessForm').style.display='grid';
      $('#ownerArea').style.display='block';
+     $('#ownerCabinetHeading').style.display='block';
+     $('#ownerCabinetIntro').style.display='block';
      $('#signedEmail').textContent='Вы вошли как предприниматель: '+session.user.email;
      await loadOwnerBusinesses();
    }
  }catch(e){
    $('#businessForm').style.display='grid';
    $('#ownerArea').style.display='block';
+   $('#ownerCabinetHeading').style.display='block';
+   $('#ownerCabinetIntro').style.display='block';
    $('#signedEmail').textContent='Вы вошли как: '+session.user.email;
    await loadOwnerBusinesses();
    $('#authStatus').textContent='Не удалось проверить роль администратора: '+(e.message||'ошибка доступа к admins')+'. Оставлен кабинет предпринимателя.';
