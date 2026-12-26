@@ -118,13 +118,24 @@ async function showAuth(session){
  const yes=!!session?.user;
  $('#authArea').style.display=yes?'none':'flex';
  $('#signedArea').style.display=yes?'block':'none';
+ // Сбрасываем привилегированные элементы при каждом входе/выходе,
+ // чтобы права предыдущего пользователя не оставались видимыми.
+ ['loadEntrepreneurs','loadAdmins','loadTerms','loadJournal'].forEach(id=>{const el=$('#'+id);if(el)el.style.display='none'});
+ $('#consentGate').style.display='none';
  if(!yes){
    $('#businessForm').style.display='grid';
    $('#adminArea').style.display='none';
    $('#ownerArea').style.display='none';
-   $('#loadAdmins').style.display='none';
+   $('#ownerCabinetHeading').style.display='none';
+   $('#ownerCabinetIntro').style.display='none';
+   $('#signedEmail').textContent='';
    return;
  }
+ $('#businessForm').style.display='none';
+ $('#adminArea').style.display='none';
+ $('#ownerArea').style.display='none';
+ $('#ownerCabinetHeading').style.display='none';
+ $('#ownerCabinetIntro').style.display='none';
  $('#signedEmail').textContent='Вы вошли как: '+session.user.email+' · проверяем права доступа…';
  $('#businessForm').style.display='none';
  $('#adminArea').style.display='none';
@@ -197,8 +208,7 @@ async function showAuth(session){
    $('#businessForm').style.display='none';
    $('#ownerArea').style.display='none';
    $('#adminArea').style.display='none';
-   $('#loadAdmins').style.display='none';
-   $('#loadJournal').style.display='none';
+   ['loadEntrepreneurs','loadAdmins','loadTerms','loadJournal'].forEach(id=>{const el=$('#'+id);if(el)el.style.display='none'});
    $('#signedEmail').textContent='Не удалось подтвердить права доступа для '+session.user.email+'.';
    $('#authStatus').textContent='Доступ временно ограничен из-за ошибки проверки роли: '+(e.message||'ошибка доступа к admins')+'. Обновите страницу или обратитесь к главному администратору.';
  }
