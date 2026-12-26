@@ -3153,19 +3153,23 @@ async function reviewBusiness(id,status,expectedStatus){
    parent_id=chosen?.id||null;
   }
   if(!name_ru.trim()||!name_kk.trim()||!name_en.trim()||!slug.trim()){qaydaAlert('Все три названия и slug обязательны.');return}
-  const {data:updatedCategory,error}=await supabaseClient.from('categories').update({name_ru:name_ru.trim(),name_kk:name_kk.trim(),name_en:name_en.trim(),slug:slug.trim(),parent_id}).eq('id',item.id).select('id').maybeSingle();
-  if(error||!updatedCategory){qaydaAlert('Не удалось изменить категорию: '+(error?.message||'Категория не найдена или уже изменена.'));return}
-  const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru');
-  if(reloadError){adminMessage('Категория изменена, но список не обновлён: '+safeText(reloadError.message));return}
-  categories=cr||[];renderCategories();await loadAdminCategories();
+  try{
+   const {data:updatedCategory,error}=await supabaseClient.from('categories').update({name_ru:name_ru.trim(),name_kk:name_kk.trim(),name_en:name_en.trim(),slug:slug.trim(),parent_id}).eq('id',item.id).select('id').maybeSingle();
+   if(error||!updatedCategory){qaydaAlert('Не удалось изменить категорию: '+(error?.message||'Категория не найдена или уже изменена.'));return}
+   const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru');
+   if(reloadError){adminMessage('Категория изменена, но список не обновлён: '+safeText(reloadError.message));return}
+   categories=cr||[];renderCategories();await loadAdminCategories();
+  }catch(e){qaydaAlert('Неожиданная ошибка изменения категории: '+(e?.message||'попробуйте ещё раз.'))}
  });
  document.querySelectorAll('[data-delcat]').forEach(b=>b.onclick=async()=>{
   if(!qaydaConfirm('Удалить категорию? Если к ней привязаны организации или подкатегории, база может запретить удаление.'))return;
-  const {data:deletedCategory,error}=await supabaseClient.from('categories').delete().eq('id',b.dataset.delcat).select('id').maybeSingle();
-  if(error||!deletedCategory){qaydaAlert('Не удалось удалить: '+(error?.message||'Категория уже удалена или недоступна.'));return}
-  const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru');
-  if(reloadError){adminMessage('Категория удалена, но список не обновлён: '+safeText(reloadError.message));return}
-  categories=cr||[];renderCategories();await loadAdminCategories();
+  try{
+   const {data:deletedCategory,error}=await supabaseClient.from('categories').delete().eq('id',b.dataset.delcat).select('id').maybeSingle();
+   if(error||!deletedCategory){qaydaAlert('Не удалось удалить: '+(error?.message||'Категория уже удалена или недоступна.'));return}
+   const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru');
+   if(reloadError){adminMessage('Категория удалена, но список не обновлён: '+safeText(reloadError.message));return}
+   categories=cr||[];renderCategories();await loadAdminCategories();
+  }catch(e){qaydaAlert('Неожиданная ошибка удаления категории: '+(e?.message||'попробуйте ещё раз.'))}
  });
 }
 
