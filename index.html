@@ -488,13 +488,14 @@ async function loadAdminPhotos(){
   let actions='';
   if(p.status==='pending') actions='<button class="chip active" data-photo-approve="'+p.id+'">Одобрить</button><button class="chip" data-photo-reject="'+p.id+'">Отклонить</button>';
   if(p.status==='approved') actions=(p.is_primary?'<span class="tag">Главное фото</span>':'<button class="chip active" data-photo-primary="'+p.id+'">Сделать главным</button>')+'<button class="chip" data-photo-hide="'+p.id+'">Скрыть фото</button>';
-  if(p.status==='rejected') actions='<span class="meta">Фото скрыто</span>';
+  if(p.status==='rejected') actions='<span class="meta">Фото скрыто</span><button class="chip" data-photo-restore="'+p.id+'">Вернуть на проверку</button>';
   return '<article class="card" style="margin:10px 0"><h3>'+safeText(names[p.business_id]||'Организация')+'</h3>'+(url?'<img src="'+safeText(url)+'" alt="Фото организации" loading="lazy" style="width:100%;max-height:280px;object-fit:contain;background:#eef2f0;border-radius:12px">':'<p class="meta">Не удалось получить временную ссылку на фото.</p>')+'<p class="meta">Статус: '+safeText(statusLabel)+' · '+(p.created_at?new Date(p.created_at).toLocaleString('ru-RU'):'—')+(p.rejection_reason?' · Причина: '+safeText(p.rejection_reason):'')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap">'+actions+'</div></article>';
  }).join('');
  adminMessage('<h3>Фотографии (последние '+photos.length+')</h3>'+cards);
  document.querySelectorAll('[data-photo-approve]').forEach(b=>b.onclick=()=>moderatePhoto(b.dataset.photoApprove,'approved','pending'));
  document.querySelectorAll('[data-photo-reject]').forEach(b=>b.onclick=()=>moderatePhoto(b.dataset.photoReject,'rejected','pending'));
  document.querySelectorAll('[data-photo-hide]').forEach(b=>b.onclick=()=>moderatePhoto(b.dataset.photoHide,'rejected','approved'));
+ document.querySelectorAll('[data-photo-restore]').forEach(b=>b.onclick=()=>moderatePhoto(b.dataset.photoRestore,'pending','rejected'));
  document.querySelectorAll('[data-photo-primary]').forEach(b=>b.onclick=async()=>{
   if(!confirm('Сделать эту фотографию главной?'))return;
   const r=await supabaseClient.rpc('admin_set_primary_business_photo',{p_photo_id:b.dataset.photoPrimary});
