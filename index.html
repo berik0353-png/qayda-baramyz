@@ -3320,7 +3320,9 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    patch.correction_reason=nextStatus==='needs_changes'?decisionReason:null;
    patch.rejection_reason=nextStatus==='rejected'?decisionReason:null;
   }
-  $('#saveAdminBusiness').disabled=true;$('#admSaveStatus').textContent='Сохраняем…';
+  const saveButton=$('#saveAdminBusiness');
+  saveButton.disabled=true;$('#admSaveStatus').textContent='Сохраняем…';
+  try{
   let businessId=id;
   if(id){
    const r=await supabaseClient.from('businesses').update(patch).eq('id',id).select('id').single();
@@ -3346,7 +3348,11 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
   }
   $('#admSaveStatus').textContent='Карточка и адрес сохранены.';
   await openAdminBusinessEditor(businessId,ownerId,returnTo);
-  $('#saveAdminBusiness').disabled=false;
+  }catch(e){
+   $('#admSaveStatus').textContent='Неожиданная ошибка сохранения: '+safeText(e?.message||'попробуйте ещё раз.');
+  }finally{
+   saveButton.disabled=false;
+  }
  };
  if(b){
   if(b.branches&&b.branches.length){
