@@ -238,7 +238,7 @@ async function loadAdminCategories(){
 }
 
 
-async function loadEntrepreneurProfiles(){
+async async function loadEntrepreneurProfiles(){
  adminMessage('Загружаем профили предпринимателей…');
  const {data,error}=await supabaseClient.from('entrepreneur_profiles')
   .select('user_id,contact_name,business_form,legal_name,iin_bin,private_phone,private_email,bank_name,iban,bik,public_contact_name,public_phone,public_email,show_contact_name,show_phone,show_email,updated_at')
@@ -248,7 +248,7 @@ async function loadEntrepreneurProfiles(){
  adminMessage('<h3>Профили предпринимателей ('+(data||[]).length+')</h3>'+(rows||'<p class="meta">Профилей пока нет.</p>'));
  document.querySelectorAll('[data-open-entrepreneur]').forEach(btn=>btn.onclick=()=>openEntrepreneurProfile(btn.dataset.openEntrepreneur,data||[]));
 }
-function openEntrepreneurProfile(userId,rows){
+async function openEntrepreneurProfile(userId,rows){
  const p=rows.find(x=>x.user_id===userId);if(!p){adminMessage('Профиль не найден.');return}
  const field=(id,label,value,type='text')=>'<label>'+label+'</label><input id="'+id+'" type="'+type+'" value="'+safeText(value||'')+'" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">';
  adminMessage('<button class="chip" id="backEntrepreneurs">← К профилям</button><div class="card" style="margin-top:12px"><h3>Профиль предпринимателя</h3><p class="meta">ID аккаунта: '+safeText(userId)+'</p>'+
