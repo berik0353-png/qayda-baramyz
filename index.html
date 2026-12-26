@@ -15,8 +15,12 @@
 <input id="email" type="email" placeholder="Электронная почта" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px;flex:1;min-width:180px">
 <input id="password" type="password" placeholder="Пароль (не менее 6 символов)" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px;flex:1;min-width:180px">
 <button id="signUp" class="chip">Регистрация</button><button id="signIn" class="chip">Войти</button></div>
+<div id="signupTerms" style="display:none;margin:10px 0;padding:12px;border:1px solid #e5ebe8;border-radius:12px;background:#fff">
+ <div id="signupTermsBody" class="meta"></div>
+ <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input id="signupTermsAccepted" type="checkbox" style="margin-top:3px"><span>Я ознакомился(лась) с действующей офертой и принимаю её условия.</span></label>
+</div>
 <p id="authStatus" class="meta" aria-live="polite"></p>
-<div id="signedArea" style="display:none"><p id="signedEmail" class="meta"></p><button id="signOut" class="chip">Выйти</button>
+<div id="signedArea" style="display:none"><p id="signedEmail" class="meta"></p><div id="consentGate" style="display:none;margin:12px 0;padding:14px;border:1px solid #e5ebe8;border-radius:12px;background:#fff"></div><button id="signOut" class="chip">Выйти</button>
 <div id="ownerArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff"><h3 style="margin:0 0 10px">Мои организации</h3><div id="ownerBusinesses" class="notice">Загружаем ваши организации…</div><div id="ownerEditor" style="margin-top:12px"></div></div>
 <div id="adminArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff">
 <h3 id="adminTitle" style="margin:0 0 8px">Панель администратора</h3>
@@ -30,6 +34,7 @@
 <button type="button" class="chip" id="loadPhotos">Фотографии</button>
 <button type="button" class="chip" id="loadJournal" style="display:none">Журнал действий</button>
 <button type="button" class="chip" id="loadAdmins" style="display:none">Администраторы</button>
+<button type="button" class="chip" id="loadTerms" style="display:none">Оферта</button>
 </div>
 <div id="adminContent" class="notice">Выберите раздел управления.</div>
 </div>
@@ -60,14 +65,32 @@ function renderCategories(){const root=$('#categories');root.innerHTML='';const 
 function renderBusinesses(){const q=$('#q').value.trim().toLowerCase();const list=businesses.filter(b=>(selected==='all'||b.category_id===selected)&&(!q||[b.name,b.description].some(x=>(x||'').toLowerCase().includes(q))));const root=$('#cards');root.innerHTML='';if(!list.length){root.innerHTML='<div class="notice">Пока нет организаций по этому запросу. Попробуйте другую категорию или поиск.</div>';return}list.forEach(b=>{const cat=categories.find(c=>c.id===b.category_id);const card=document.createElement('article');card.className='card';const branch=(b.branches||[])[0];card.innerHTML=`<span class="tag">${esc(cat?.name_ru||'Организация')}</span><h3>${esc(b.name)}</h3><p class="desc">${esc(b.description||'Описание пока не добавлено.')}</p>${branch?`<div class="address">📍 ${esc(branch.city||'Шымкент')}, ${esc(branch.address||'')}</div>`:''}${b.phone?`<a class="phone" href="tel:${esc(b.phone)}">${esc(b.phone)}</a>`:''}`;root.append(card)})}
 async function init(){if(!window.supabase){setStatus('Не загрузилась библиотека Supabase. Проверьте интернет и откройте сайт через веб-хостинг.');$('#categories').innerHTML='<span class="meta">Ожидает подключения</span>';$('#cards').innerHTML='<div class="notice">Настройки проекта уже встроены. Для подключения откройте сайт через интернет-хостинг, а не из ZIP-архива.</div>';return}if(!window.QAYDA_CONFIG||!QAYDA_CONFIG.url||!QAYDA_CONFIG.anonKey){setStatus('Не найдены настройки подключения.');return}
 supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();try{const [cr,br]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk').order('name_ru'),supabaseClient.from('businesses').select('id,name,description,phone,category_id,branches(city,address)').eq('status','active').order('created_at',{ascending:false})]);if(cr.error)throw cr.error;if(br.error)throw br.error;categories=cr.data||[];businesses=br.data||[];renderCategories();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name_ru;sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
+let currentTermsDocument=null;
+async function loadCurrentTerms(){
+ const {data,error}=await supabaseClient.from('terms_documents').select('version,title,body').eq('is_current',true).not('published_at','is',null).maybeSingle();
+ if(error)throw error;
+ currentTermsDocument=data||null;
+ return currentTermsDocument;
+}
 async function authAction(kind){
  const email=$('#email').value.trim(),password=$('#password').value;
  if(!email||password.length<6){$('#authStatus').textContent='Введите email и пароль не короче 6 символов.';return}
+ if(kind==='signup'){
+  let terms;try{terms=await loadCurrentTerms()}catch(e){$('#authStatus').textContent='Не удалось загрузить оферту: '+e.message;return}
+  if(!terms){$('#authStatus').textContent='Регистрация временно недоступна: действующая оферта ещё не опубликована.';return}
+  if(!$('#signupTermsAccepted').checked){$('#authStatus').textContent='Для регистрации необходимо прочитать и принять действующую оферту.';return}
+ }
  $('#authStatus').textContent='Выполняем запрос…';
  const r=kind==='signup'?await supabaseClient.auth.signUp({email,password}):await supabaseClient.auth.signInWithPassword({email,password});
  if(r.error){$('#authStatus').textContent='Ошибка: '+r.error.message;return}
- if(kind==='signup'&&!r.data.session){$('#authStatus').textContent='Аккаунт создан. Подтвердите email по письму, затем войдите.';return}
- $('#authStatus').textContent='Вход выполнен.';showAuth(r.data.session);
+ if(kind==='signup'&&!r.data.session){$('#authStatus').textContent='Аккаунт создан. Подтвердите email по письму. После входа потребуется подтвердить принятие действующей оферты для открытия кабинета.';return}
+ if(kind==='signup'&&r.data.session){
+  const accepted=await supabaseClient.rpc('record_terms_acceptance',{p_terms_version:currentTermsDocument.version,p_source:'signup'});
+  if(accepted.error){$('#authStatus').textContent='Аккаунт создан, но согласие не записано: '+accepted.error.message;return}
+ }
+ $('#signupTerms').style.display='none';
+ $('#authStatus').textContent=kind==='signup'?'Регистрация завершена.':'Вход выполнен.';
+ showAuth(r.data.session);
 }
 async function showAuth(session){
  const yes=!!session?.user;
@@ -94,18 +117,43 @@ async function showAuth(session){
      .maybeSingle();
    if(error) throw error;
    if(admin && admin.is_active===false){ $('#businessForm').style.display='none'; $('#ownerArea').style.display='none'; $('#adminArea').style.display='none'; $('#loadAdmins').style.display='none'; $('#loadJournal').style.display='none'; $('#signedEmail').textContent='Доступ администратора временно заблокирован. Обратитесь к главному администратору.'; return; }
+   if(!admin?.role){
+    let terms;try{terms=await loadCurrentTerms()}catch(e){throw e}
+    if(terms){
+     const accepted=await supabaseClient.from('terms_acceptances').select('id').eq('user_id',session.user.id).eq('terms_version',terms.version).limit(1);
+     if(accepted.error)throw accepted.error;
+     if(!accepted.data?.length){
+      $('#consentGate').style.display='block';
+      $('#consentGate').innerHTML='<h3>Примите действующую оферту</h3><p><b>'+safeText(terms.title)+'</b> · версия '+safeText(terms.version)+'</p><details style="max-height:240px;overflow:auto"><summary>Прочитать полный текст</summary><pre style="white-space:pre-wrap;font:inherit">'+safeText(terms.body)+'</pre></details><label style="display:flex;gap:8px;margin:12px 0"><input type="checkbox" id="acceptCurrentTerms"><span>Я прочитал(а) и принимаю условия действующей оферты.</span></label><button class="chip active" id="confirmCurrentTerms">Принять и продолжить</button><p id="consentStatus" class="meta"></p>';
+      $('#confirmCurrentTerms').onclick=async()=>{
+       if(!$('#acceptCurrentTerms').checked){$('#consentStatus').textContent='Поставьте отметку о согласии.';return}
+       $('#confirmCurrentTerms').disabled=true;
+       const saved=await supabaseClient.rpc('record_terms_acceptance',{p_terms_version:terms.version,p_source:'terms_reacceptance'});
+       if(saved.error){$('#consentStatus').textContent='Не удалось записать согласие: '+saved.error.message;$('#confirmCurrentTerms').disabled=false;return}
+       $('#consentGate').style.display='none';await showAuth(session);
+      };
+      $('#businessForm').style.display='none';$('#ownerArea').style.display='none';$('#adminArea').style.display='none';return;
+     }
+    }else{
+     $('#signedEmail').textContent='Кабинет предпринимателя временно недоступен: администратор ещё не опубликовал оферту.';
+     $('#businessForm').style.display='none';$('#ownerArea').style.display='none';$('#adminArea').style.display='none';return;
+    }
+   }
+   $('#consentGate').style.display='none';
    if(admin?.role==='super_admin'){
      setupAdminPanel();
      $('#loadEntrepreneurs').style.display='inline-block';
      $('#adminTitle').textContent='Панель главного администратора';
      $('#adminMessage').textContent='Главный администратор. Управление доступом выполняется через защищённые функции Supabase.';
      $('#loadAdmins').style.display='inline-block';
+     $('#loadTerms').style.display='inline-block';
      $('#loadJournal').style.display='inline-block';
      $('#adminArea').style.display='block';
      $('#ownerArea').style.display='none';
      $('#ownerCabinetHeading').style.display='none';
      $('#ownerCabinetIntro').style.display='none';
    }else if(admin?.role==='admin'){
+     $('#loadTerms').style.display='none';
      $('#loadEntrepreneurs').style.display='none';
      setupAdminPanel();
      $('#adminTitle').textContent='Панель администратора';
@@ -424,6 +472,38 @@ async function loadAdminStats(){
  if(catError){adminMessage('Ошибка статистики категорий: '+safeText(catError.message));return}
  adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><p>Активных организаций: <b>'+counts.active+'</b></p><p>Ожидают проверки: <b>'+counts.pending+'</b></p><p>Отклонено: <b>'+counts.rejected+'</b></p><p>В архиве: <b>'+counts.archived+'</b></p><p>Категорий: <b>'+(catCount||0)+'</b></p>');
 }
+async function loadAdminTerms(){
+ adminMessage('Загружаем документы оферты…');
+ const {data,error}=await supabaseClient.from('terms_documents').select('id,version,title,body,is_current,published_at,created_at').order('created_at',{ascending:false});
+ if(error){adminMessage('Ошибка загрузки документов: '+safeText(error.message));return}
+ const docs=data||[];
+ const rows=docs.map(d=>'<article class="card" style="margin:9px 0"><b>'+safeText(d.title)+'</b><p class="meta">Версия '+safeText(d.version)+' · '+(d.is_current?'ДЕЙСТВУЕТ':'Черновик / архив')+' · '+(d.published_at?new Date(d.published_at).toLocaleString('ru-RU'):'не опубликована')+'</p><button class="chip" data-edit-terms="'+d.id+'">Редактировать</button> '+(!d.is_current?'<button class="chip active" data-publish-terms="'+d.id+'">Опубликовать</button>':'')+'</article>').join('');
+ adminMessage('<h3>Управление офертой</h3><p class="meta">Публикуйте только после заполнения реквизитов оператора и юридической проверки. Новая публикация заменит текущую версию.</p><button class="chip active" id="newTermsDraft">Создать черновик</button><div style="margin-top:12px">'+(rows||'<p>Документов пока нет.</p>')+'</div>');
+ $('#newTermsDraft').onclick=async()=>{
+  const version=prompt('Номер версии, например 1.1');if(!version||!version.trim())return;
+  const title=prompt('Название документа','Публичная оферта «Қайда барамыз?»');if(!title||!title.trim())return;
+  const body=prompt('Полный текст документа (можно вставить многострочный текст):','');if(!body||!body.trim())return;
+  const r=await supabaseClient.from('terms_documents').insert({version:version.trim(),title:title.trim(),body:body.trim(),is_current:false,created_by:(await supabaseClient.auth.getUser()).data.user.id});
+  if(r.error){alert('Не удалось создать черновик: '+r.error.message);return}await loadAdminTerms();
+ };
+ document.querySelectorAll('[data-edit-terms]').forEach(btn=>btn.onclick=async()=>{
+  const d=docs.find(x=>x.id===btn.dataset.editTerms);if(!d)return;
+  const title=prompt('Название документа',d.title);if(title===null)return;
+  const body=prompt('Полный текст документа',d.body);if(body===null)return;
+  const r=await supabaseClient.from('terms_documents').update({title:title.trim(),body:body.trim(),updated_at:new Date().toISOString()}).eq('id',d.id);
+  if(r.error){alert('Не удалось сохранить: '+r.error.message);return}await loadAdminTerms();
+ });
+ document.querySelectorAll('[data-publish-terms]').forEach(btn=>btn.onclick=async()=>{
+  const d=docs.find(x=>x.id===btn.dataset.publishTerms);if(!d)return;
+  if(d.body.includes('НЕ ПУБЛИКОВАТЬ')||d.body.includes('[указать')){alert('Документ содержит незаполненные поля. Сначала отредактируйте его.');return}
+  if(!confirm('Опубликовать версию '+d.version+'? Текущая версия перестанет действовать.'))return;
+  const off=await supabaseClient.from('terms_documents').update({is_current:false}).eq('is_current',true);
+  if(off.error){alert('Не удалось снять текущую версию: '+off.error.message);return}
+  const on=await supabaseClient.from('terms_documents').update({is_current:true,published_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',d.id);
+  if(on.error){alert('Не удалось опубликовать: '+on.error.message);return}
+  alert('Новая версия оферты опубликована.');await loadAdminTerms();
+ });
+}
 async function loadAdminManagement(){
  adminMessage('Загружаем список администраторов…');
  const {data,error}=await supabaseClient.rpc('qayda_admin_list');
@@ -520,6 +600,7 @@ function setupAdminPanel(){
  $('#loadDirectory').onclick=loadAdminDirectory;
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
  $('#loadAdmins').onclick=loadAdminManagement;$('#loadJournal').onclick=loadAdminJournal;
+ $('#loadTerms').onclick=loadAdminTerms;
 }
 
 async function addBusiness(ev){
@@ -593,7 +674,7 @@ async function addBusiness(ev){
   }
 }
 function setupOwner(){
- $('#signUp').onclick=()=>authAction('signup');$('#signIn').onclick=()=>authAction('signin');
+ $('#signUp').onclick=async()=>{try{const t=await loadCurrentTerms();if(!t){$('#authStatus').textContent='Регистрация недоступна: оферта не опубликована.';return}$('#signupTermsBody').innerHTML='<b>'+esc(t.title)+' · версия '+esc(t.version)+'</b><details style="margin-top:8px;max-height:180px;overflow:auto"><summary>Прочитать оферту</summary><pre style="white-space:pre-wrap;font:inherit">'+esc(t.body)+'</pre></details>';$('#signupTerms').style.display='block';await authAction('signup')}catch(e){$('#authStatus').textContent='Ошибка загрузки оферты: '+e.message}};$('#signIn').onclick=()=>authAction('signin');
  $('#signOut').onclick=async()=>{await supabaseClient.auth.signOut();showAuth(null);$('#authStatus').textContent='Вы вышли из аккаунта.'};
  $('#businessForm').addEventListener('submit',addBusiness);
  supabaseClient.auth.getSession().then(({data:{session}})=>showAuth(session));
