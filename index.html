@@ -249,7 +249,7 @@ async function loadPending(){
  }
  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
  if(userError||!user){qaydaAlert('Не удалось подтвердить аккаунт администратора.');return}
- const patch={status,reviewed_by:user.id,reviewed_at:new Date().toISOString(),correction_reason:reason};
+ const patch={status,reviewed_by:user.id,reviewed_at:new Date().toISOString(),correction_reason:status==='needs_changes'?reason:null,rejection_reason:status==='rejected'?reason:null};
  const {data,error}=await supabaseClient.from('businesses').update(patch).eq('id',id).in('status',['pending','needs_changes','rejected']).select('id').maybeSingle();
  if(error){qaydaAlert('Не удалось сохранить решение: '+error.message);return}
  if(!data){qaydaAlert('Заявка уже изменилась. Обновляю список.')}
