@@ -211,6 +211,11 @@ Object.assign(QAYDA_TRANSLATIONS,{
 "Категории":["Санаттар","Categories"],
 "Фотографии":["Фотосуреттер","Photos"]
 });
+Object.assign(QAYDA_TRANSLATIONS,{
+"Одобрено":["Мақұлданды","Approved"],
+"Скрыто / отклонено":["Жасырылған / қабылданбаған","Hidden / rejected"],
+"Фото скрыто":["Фото жасырылды","Photo hidden"]
+});
 let qaydaLanguage='kk';const qaydaOriginalText=new WeakMap(),qaydaOriginalAttrs=new WeakMap();
 function qaydaTranslateText(source,lang){if(!source||lang==='ru'||!/[А-Яа-яЁёҚқҒғҮүҰұӨөӘәІі]/.test(source))return source;const exact=QAYDA_TRANSLATIONS[source];if(exact)return exact[lang==='kk'?0:1]||source;let out=source;for(const key of Object.keys(QAYDA_TRANSLATIONS).sort((a,b)=>b.length-a.length)){if(out.includes(key)){const val=QAYDA_TRANSLATIONS[key][lang==='kk'?0:1];if(val&&val!==key)out=out.split(key).join(val)}}return out}
 function qaydaTranslateNode(node){if(node.nodeType===Node.TEXT_NODE){if(!qaydaOriginalText.has(node))qaydaOriginalText.set(node,node.nodeValue);const v=qaydaTranslateText(qaydaOriginalText.get(node),qaydaLanguage);if(node.nodeValue!==v)node.nodeValue=v}else if(node.nodeType===Node.ELEMENT_NODE){for(const a of ['placeholder','aria-label','title'])if(node.hasAttribute(a)){let saved=qaydaOriginalAttrs.get(node);if(!saved){saved={};qaydaOriginalAttrs.set(node,saved)}if(saved[a]===undefined)saved[a]=node.getAttribute(a);const v=qaydaTranslateText(saved[a],qaydaLanguage);if(node.getAttribute(a)!==v)node.setAttribute(a,v)}for(const child of node.childNodes)qaydaTranslateNode(child)}}
