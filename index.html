@@ -3357,7 +3357,9 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
  $('#saveAdminBusiness').onclick=async()=>{
   const name=$('#admBizName').value.trim(),address=$('#admBizAddress').value.trim(),category_id=$('#admBizCategory').value||null;
   if(!name||!address){$('#admSaveStatus').textContent='Название и адрес обязательны.';return}
-  const authResult=await supabaseClient.auth.getUser();
+  let authResult;
+  try{authResult=await supabaseClient.auth.getUser()}
+  catch(e){$('#admSaveStatus').textContent='Не удалось проверить сессию администратора: '+safeText(e?.message||'повторите вход.');return}
   if(authResult.error||!authResult.data?.user){$('#admSaveStatus').textContent='Сессия администратора истекла. Войдите снова.';return}
   const nextStatus=$('#admBizStatus').value;
   const statusChanged=!!b&&b.status!==nextStatus;
