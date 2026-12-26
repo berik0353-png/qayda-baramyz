@@ -356,7 +356,7 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
  '<label>Акция / специальное предложение</label><textarea id="admBizPromotion" maxlength="500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b?.promotion_text||'')+'</textarea>'+
  '<button class="chip active" id="saveAdminBusiness">Сохранить карточку</button><p id="admSaveStatus" class="meta"></p></div>'+
  (b?'<div class="card" style="margin-top:12px"><h3>Филиалы и дополнительные адреса</h3><div id="adminExtraBranches">'+((b.branches||[]).slice(1).map(x=>'<div class="notice" style="margin:6px 0"><b>'+safeText(x.city||'Шымкент')+'</b> · '+safeText(x.address||'Адрес не указан')+' · '+safeText(x.phone||'Телефон не указан')+' <button class="chip" data-edit-extra-branch="'+x.id+'">Изменить</button> <button class="chip" data-delete-extra-branch="'+x.id+'">Удалить</button></div>').join('')||'<p class="meta">Дополнительных филиалов пока нет.</p>')+'</div><input id="newBranchAddress" maxlength="250" placeholder="Адрес нового филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newBranchPhone" placeholder="Телефон филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><button class="chip active" id="addAdminBranch">Добавить филиал</button></div>':'')+
- (b?'<div class="card" style="margin-top:12px"><h3>Услуги и товары</h3><div id="adminServices">'+(services.map(s=>'<div class="notice" style="margin:6px 0"><b>'+safeText(s.name)+'</b> · '+safeText(s.price??'Цена не указана')+'<p class="meta">'+safeText(s.description||'')+'</p><button class="chip" data-edit-service="'+s.id+'">Изменить</button> <button class="chip" data-del-service="'+s.id+'">Удалить</button></div>').join('')||'<p class="meta">Услуг пока нет.</p>')+'</div><input id="newServiceName" placeholder="Название услуги / товара" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newServicePrice" type="number" min="0" step="0.01" placeholder="Цена" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><textarea id="newServiceDescription" placeholder="Описание" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"></textarea><button class="chip active" id="addAdminService">Добавить услугу</button></div>'+
+ (b&&branch?'<div class="card" style="margin-top:12px"><h3>График работы основного филиала</h3><p class="meta">Укажите часы по дням недели. Можно отметить выходной или круглосуточный режим.</p><div id="adminWorkingHours">Загружаем график…</div><button class="chip active" id="saveAdminWorkingHours">Сохранить график</button><p id="adminHoursStatus" class="meta"></p></div>':'')+ (b?'<div class="card" style="margin-top:12px"><h3>Услуги и товары</h3><div id="adminServices">'+(services.map(s=>'<div class="notice" style="margin:6px 0"><b>'+safeText(s.name)+'</b> · '+safeText(s.price??'Цена не указана')+'<p class="meta">'+safeText(s.description||'')+'</p><button class="chip" data-edit-service="'+s.id+'">Изменить</button> <button class="chip" data-del-service="'+s.id+'">Удалить</button></div>').join('')||'<p class="meta">Услуг пока нет.</p>')+'</div><input id="newServiceName" placeholder="Название услуги / товара" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newServicePrice" type="number" min="0" step="0.01" placeholder="Цена" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><textarea id="newServiceDescription" placeholder="Описание" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"></textarea><button class="chip active" id="addAdminService">Добавить услугу</button></div>'+
  '<div class="card" style="margin-top:12px"><h3>Фотографии</h3><input id="adminPhotoFile" type="file" accept="image/jpeg,image/png,image/webp"><button class="chip active" id="uploadAdminPhoto">Загрузить фото на проверку</button><p id="adminPhotoStatus" class="meta"></p></div>':'<p class="meta">Сначала сохраните организацию, чтобы добавить услуги и фотографии.</p>');
  adminMessage(html);
  $('#backAdminDirectory').onclick=()=>returnTo?returnTo():loadAdminDirectory();
@@ -383,6 +383,29 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
   $('#saveAdminBusiness').disabled=false;
  };
  if(b){
+  if(branch){
+   const dayNames=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+   const {data:hours,error:hoursError}=await supabaseClient.from('branch_working_hours').select('id,day_of_week,is_day_off,is_24_hours,opens_at,closes_at,break_start,break_end').eq('branch_id',branch.id).order('day_of_week');
+   if(hoursError){$('#adminWorkingHours').textContent='Не удалось загрузить график: '+hoursError.message}
+   else{
+    const map=Object.fromEntries((hours||[]).map(x=>[x.day_of_week,x]));
+    $('#adminWorkingHours').innerHTML=dayNames.map((day,i)=>{const h=map[i+1]||{};return '<div class="notice" style="margin:6px 0;padding:9px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label><input type="checkbox" data-hours-off="'+(i+1)+'" '+(h.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-hours-24="'+(i+1)+'" '+(h.is_24_hours?'checked':'')+'> 24/7</label><input type="time" data-hours-open="'+(i+1)+'" value="'+safeText((h.opens_at||'09:00').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" data-hours-close="'+(i+1)+'" value="'+safeText((h.closes_at||'18:00').slice(0,5))+'" style="padding:7px;width:110px"></div></div>'}).join('');
+   }
+   $('#saveAdminWorkingHours').onclick=async()=>{
+    const rows=[];
+    for(let d=1;d<=7;d++){
+     const off=document.querySelector('[data-hours-off="'+d+'"]').checked,all=document.querySelector('[data-hours-24="'+d+'"]').checked;
+     const opens=document.querySelector('[data-hours-open="'+d+'"]').value,closes=document.querySelector('[data-hours-close="'+d+'"]').value;
+     if(!off&&!all&&(!opens||!closes||opens>=closes)){ $('#adminHoursStatus').textContent='Проверьте время открытия и закрытия: закрытие должно быть позже открытия.';return}
+     rows.push({branch_id:branch.id,day_of_week:d,is_day_off:off,is_24_hours:all,opens_at:off||all?null:opens,closes_at:off||all?null:closes,break_start:null,break_end:null});
+    }
+    $('#saveAdminWorkingHours').disabled=true;$('#adminHoursStatus').textContent='Сохраняем график…';
+    const saved=await supabaseClient.from('branch_working_hours').upsert(rows,{onConflict:'branch_id,day_of_week'});
+    if(saved.error){$('#adminHoursStatus').textContent='Ошибка сохранения: '+saved.error.message}
+    else $('#adminHoursStatus').textContent='График работы сохранён.';
+    $('#saveAdminWorkingHours').disabled=false;
+   };
+  }
   $('#addAdminBranch').onclick=async()=>{
    const address=$('#newBranchAddress').value.trim(),phone=$('#newBranchPhone').value.trim();
    if(!address){alert('Укажите адрес филиала.');return}
@@ -517,13 +540,13 @@ async function resolveRatingReport(reportId,action){
  if(!report){alert('Жалоба не найдена.');return}
  if(action==='exclude'){
   const reason=prompt('Причина исключения оценки из рейтинга:');if(reason===null||!reason.trim())return;
-  const {error}=await supabaseClient.from('ratings').update({is_excluded:true,excluded_reason:reason.trim(),excluded_at:new Date().toISOString()}).eq('id',report.rating_id);
+  const {error}=await supabaseClient.rpc('admin_exclude_rating',{p_rating_id:report.rating_id,p_reason:reason.trim(),p_report_id:reportId});
   if(error){alert('Не удалось исключить оценку: '+error.message);return}
  }else{
   if(!confirm('Отклонить жалобу и оставить оценку в рейтинге?'))return;
+  const {error}=await supabaseClient.from('rating_reports').update({status:'dismissed'}).eq('id',reportId);
+  if(error){alert('Не удалось закрыть жалобу: '+error.message);return}
  }
- const {error}=await supabaseClient.from('rating_reports').update({status:action==='exclude'?'reviewed':'dismissed'}).eq('id',reportId);
- if(error){alert('Оценка обработана, но статус жалобы не обновлён: '+error.message);return}
  await loadAdminRatingReports();
 }
 async function loadAdminJournal(){
