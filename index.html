@@ -6,6 +6,11 @@
 <style>
 #qaydaLanguageTop{position:absolute;right:72px;top:27px;z-index:5;border:1px solid #ffffff77;border-radius:10px;padding:9px 11px;background:#ffffff18;color:#fff;font-size:13px;font-weight:750;cursor:pointer;min-width:54px}#qaydaLanguageTop:focus-visible{outline:2px solid #fff;outline-offset:2px}
 :root{--green:#123b35;--mint:#e7f2ed;--ink:#17211f;--muted:#66736f;--line:#e5ebe8;--orange:#e69b42}*{box-sizing:border-box}body{margin:0;background:#f6f8f7;color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}.wrap{max-width:980px;margin:auto;padding:12px}.top{background:var(--green);color:white;padding:12px 0 16px}.brand{font-size:12px;letter-spacing:.08em;opacity:.8}.hero{font-size:27px;font-weight:800;margin:6px 0 3px}.sub{opacity:.82;margin:0 0 10px}.search{display:flex;gap:7px}.search input{flex:1;min-width:0;padding:10px 12px;border:0;border-radius:10px;font-size:15px}.search button{border:0;border-radius:10px;padding:0 15px;background:var(--orange);font-weight:700;color:#24190b}.section{margin:11px 0}.section h2{font-size:18px;margin:0 0 7px}.chips{display:flex;gap:7px;overflow:auto;padding-bottom:3px}.chip{white-space:nowrap;border:1px solid var(--line);background:white;border-radius:999px;padding:9px 13px;color:var(--ink)}.chip.active{background:var(--green);color:white;border-color:var(--green)}.meta{color:var(--muted);font-size:13px}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:16px}.catalog-card{padding:0;overflow:hidden;border-radius:12px;background:#fff;border:1px solid var(--line)}.catalog-cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#e7f2ed}.catalog-cover-empty{display:flex;align-items:center;justify-content:center;color:#78918a;font-size:12px}.catalog-name{padding:6px 8px 7px;margin:0;font-size:13px;line-height:1.2;font-weight:750}.catalog-promo{position:absolute;right:9px;top:9px;background:#d92d20;color:white;border-radius:7px;padding:5px 8px;font-size:11px;font-weight:800}.catalog-media{position:relative}.card h3{margin:0 0 7px;font-size:18px}.tag{display:inline-block;background:var(--mint);color:var(--green);font-size:12px;padding:5px 9px;border-radius:999px;margin-bottom:9px}.desc{color:#43504b;line-height:1.45;margin:0 0 12px}.address{font-size:13px;color:var(--muted);margin:8px 0}.phone{color:var(--green);font-weight:650;text-decoration:none}.notice{background:white;border:1px solid var(--line);padding:14px;border-radius:12px;color:var(--muted)}footer{padding:25px 0;color:var(--muted);font-size:12px}button{cursor:pointer} @media(max-width:520px){.wrap{padding:10px}.hero{font-size:25px}.search{flex-direction:row}.search button{padding:0 13px}.catalog-cover{aspect-ratio:16/9}.section{margin:9px 0}.section h2{font-size:17px;margin-bottom:6px}}#accountModal{display:none;position:fixed;inset:0;z-index:1000;background:#0009;margin:0;padding:18px;overflow:auto;align-items:flex-start;justify-content:center}#accountPanel{width:min(760px,100%);margin:auto;background:#f6f8f7;border-radius:18px;padding:18px;box-shadow:0 18px 60px #0004}#accountClose{float:right;border:0;background:#e7f2ed;border-radius:50%;width:38px;height:38px;font-size:22px;color:#123b35}
+
+#adminArea .admin-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:0 0 3px}
+#adminArea .admin-nav .chip{min-height:40px}
+#adminArea .admin-nav .chip.active{background:var(--green);color:#fff;border-color:var(--green)}
+@media(max-width:640px){#adminArea .admin-nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:0 0 8px;scrollbar-width:thin}#adminArea .admin-nav .chip{flex:0 0 auto;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -28,7 +33,7 @@
 <h3 id="adminTitle" style="margin:0 0 8px">Панель администратора</h3>
 <p id="adminMessage" class="meta" style="margin:0 0 14px"></p>
 <div class="card" style="margin:0 0 14px;padding:12px"><b>Безопасность аккаунта</b><p class="meta">При первом входе по приглашению установите свой постоянный пароль. Главный администратор его не видит.</p><input id="adminNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Новый пароль (не менее 8 символов)" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="adminNewPasswordConfirm" type="password" minlength="8" autocomplete="new-password" placeholder="Повторите новый пароль" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><button type="button" class="chip" id="saveAdminPassword">Установить / изменить пароль</button><p id="adminPasswordStatus" class="meta"></p></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+<nav class="admin-nav" aria-label="Разделы кабинета администратора">
 <button type="button" class="chip" id="loadAdminOverview" style="display:none">Обзор</button>
 <button type="button" class="chip active" id="loadPending">Заявки на проверку</button>
 <button type="button" class="chip" id="loadDirectory">Все организации</button>
@@ -41,7 +46,7 @@
 <button type="button" class="chip" id="loadAdmins" style="display:none">Администраторы</button>
 <button type="button" class="chip" id="loadTerms" style="display:none">Оферта</button>
  <button type="button" class="chip" id="loadBranding" style="display:none">Праздничное оформление</button>
-</div>
+</nav>
 <div id="adminContent" class="notice">Выберите раздел управления.</div>
 </div>
 <form id="businessForm" style="margin-top:16px;display:grid;gap:10px">
@@ -3054,6 +3059,7 @@ Object.assign(QAYDA_TRANSLATIONS,{
     "Paused by owner"
   ]
 });
+function setAdminNav(activeId){document.querySelectorAll('#adminArea .admin-nav button').forEach(button=>{const active=button.id===activeId;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'page':'false')})}
 function adminMessage(t){$('#adminContent').innerHTML=t}
 function safeText(v){return esc(v==null?'':v)}
 function qaydaStatusLabel(status){
@@ -3062,6 +3068,7 @@ function qaydaStatusLabel(status){
 }
 function qaydaDateLocale(){return qaydaLanguage==='kk'?'kk-KZ':qaydaLanguage==='en'?'en-US':'ru-RU'}
 async function loadPending(){
+ setAdminNav('loadPending');
  adminMessage('Загружаем заявки…');
  const {data,error}=await supabaseClient.from('businesses')
   .select('id,name,description,phone,category_id,status,created_at,reviewed_at,correction_reason,rejection_reason,branches(city,address,phone)')
@@ -3098,6 +3105,7 @@ async function reviewBusiness(id,status,expectedStatus){
  if(!data){qaydaAlert('Заявка уже была обработана другим администратором или её статус изменился. Обновляю список.')}
  await loadPending();
 }async function loadAdminCategories(){
+ setAdminNav('loadCategories');
  adminMessage('Загружаем категории…');
  const {data,error}=await supabaseClient.from('categories').select('id,name_ru,name_kk,name_en,slug,parent_id').order('name_ru');
  if(error){adminMessage('Не удалось загрузить категории: '+safeText(error.message));return}
@@ -3152,6 +3160,7 @@ async function reviewBusiness(id,status,expectedStatus){
 
 
 async function loadEntrepreneurProfiles(){
+ setAdminNav('loadEntrepreneurs');
  adminMessage('Загружаем предпринимателей…');
  const [profilesResult,businessesResult]=await Promise.all([
   supabaseClient.from('entrepreneur_profiles')
@@ -3227,6 +3236,7 @@ async function openEntrepreneurProfile(userId,rows){
 }
 
 async function loadAdminDirectory(){
+ setAdminNav('loadDirectory');
  adminMessage('Загружаем организации…');
  const all=[],pageSize=500;
  for(let offset=0;;offset+=pageSize){
@@ -3444,6 +3454,7 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
 }
 
 async function loadAdminPhotos(){
+ setAdminNav('loadPhotos');
  let photoRows=[],photoOffset=0,photoHasMore=true,photoLoading=false;
  const pageSize=100;
  const renderPhotos=()=>{
@@ -3558,6 +3569,7 @@ async function resolveRatingReport(reportId,action){
  await loadAdminRatingReports();
 }
 async function loadAdminJournal(){
+ setAdminNav('loadJournal');
  let journalRows=[];
  let journalOffset=0;
  let journalHasMore=true;
@@ -3606,6 +3618,7 @@ Object.assign(QAYDA_TRANSLATIONS,{"Подробнее":["Толығырақ","De
 Object.assign(QAYDA_TRANSLATIONS,{"Мои данные предпринимателя":["Кәсіпкердің жеке деректері","Entrepreneur details"],"Загружаем ваши данные…":["Деректеріңіз жүктелуде…","Loading your details…"],"Данные предпринимателя":["Кәсіпкер деректері","Entrepreneur details"],"Личные и юридические данные":["Жеке және заңды деректер","Personal and legal details"],"Форма бизнеса (ИП / ТОО)":["Кәсіпкерлік нысаны (ЖК / ЖШС)","Business type (sole proprietor / LLC)"],"Контактное лицо":["Байланыс тұлғасы","Contact person"],"Юридическое наименование":["Заңды атауы","Legal name"],"Личный телефон":["Жеке телефон","Private phone"],"Личная электронная почта":["Жеке электрондық пошта","Private email"],"Банковские реквизиты (не публикуются)":["Банк деректемелері (жарияланбайды)","Bank details (not public)"],"Публичное имя":["Жария аты","Public name"],"Публичный телефон":["Жария телефон","Public phone"],"Публичная почта":["Жария электрондық пошта","Public email"],"Показывать публичное имя":["Жария атты көрсету","Show public name"],"Показывать телефон":["Телефонды көрсету","Show phone"],"Показывать почту":["Электрондық поштаны көрсету","Show email"],"Сохранить данные":["Деректерді сақтау","Save details"],"Данные предпринимателя сохранены.":["Кәсіпкер деректері сақталды.","Entrepreneur details saved."]});
 Object.assign(QAYDA_TRANSLATIONS,{"Филиалы и адреса":["Филиалдар мен мекенжайлар","Branches and addresses"],"Услуги":["Қызметтер","Services"],"Фотографии всего":["Барлық фотосуреттер","Total photos"],"Фото ожидают проверки":["Тексеруді күткен фотолар","Photos awaiting review"],"Одобренные фото":["Мақұлданған фотолар","Approved photos"]});
 async function loadAdminOverview(){
+ setAdminNav('loadAdminOverview');
  adminMessage('Загружаем рабочий стол…');
  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
  if(userError||!user){adminMessage('Не удалось подтвердить аккаунт администратора.');return}
@@ -3630,6 +3643,7 @@ async function loadAdminOverview(){
  $('#overviewStats').onclick=loadAdminStats;
 }
 async function loadAdminStats(){
+ setAdminNav('loadStats');
  adminMessage('Загружаем статистику…');
  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
  if(userError||!user){adminMessage('Не удалось подтвердить аккаунт администратора.');return}
@@ -3668,6 +3682,7 @@ async function loadAdminStats(){
  adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><div class="cards"><article class="card"><b>Активные в каталоге</b><h2>'+visibleActiveCount+'</h2></article><article class="card"><b>На паузе владельцем</b><h2>'+pausedCount+'</h2></article><article class="card"><b>Ожидают проверки</b><h2>'+counts.pending+'</h2></article><article class="card"><b>Требуют исправлений</b><h2>'+counts.needs_changes+'</h2></article><article class="card"><b>Отклонены</b><h2>'+counts.rejected+'</h2></article><article class="card"><b>В архиве</b><h2>'+counts.archived+'</h2></article><article class="card"><b>Категории</b><h2>'+catCount+'</h2></article><article class="card"><b>Филиалы и адреса</b><h2>'+branchCount+'</h2></article><article class="card"><b>Услуги</b><h2>'+serviceCount+'</h2></article><article class="card"><b>Фотографии всего</b><h2>'+photoCount+'</h2></article><article class="card"><b>Фото ожидают проверки</b><h2>'+pendingPhotoCount+'</h2></article><article class="card"><b>Одобренные фото</b><h2>'+approvedPhotoCount+'</h2></article>'+privilegedCards+'</div>');
 }
 async function loadFestiveBranding(){
+ setAdminNav('loadBranding');
  adminMessage('Загружаем настройки праздничного оформления…');
  const {data,error}=await supabaseClient.from('site_branding').select('festive_logo_path,enabled,starts_at,ends_at').eq('id',true).maybeSingle();
  if(error){adminMessage('Не удалось загрузить настройки: '+safeText(error.message));return}
@@ -3705,6 +3720,7 @@ async function loadPublicFestiveBranding(){
  if(pub?.publicUrl){logo.src=pub.publicUrl;logo.style.display='block';}
 }
 async function loadAdminTerms(){
+ setAdminNav('loadTerms');
  adminMessage('Загружаем документы оферты…');
  const {data,error}=await supabaseClient.from('terms_documents')
   .select('id,version,title,body,is_current,published_at,created_at')
@@ -3771,6 +3787,7 @@ async function loadAdminTerms(){
  render();
 }
 async function loadAdminManagement(){
+ setAdminNav('loadAdmins');
  adminMessage('Загружаем список администраторов…');
  const {data,error}=await supabaseClient.rpc('qayda_admin_list');
  if(error){adminMessage('Функция управления ещё не установлена. Сначала выполните SQL-файл из GitHub в Supabase SQL Editor. Ошибка: '+safeText(error.message));return}
@@ -4050,6 +4067,7 @@ async function openOwnerBusinessEditor(id,items){
  });
 }
 function setupAdminPanel(){
+ setAdminNav('loadPending');
  $('#saveAdminPassword').onclick=async()=>{
   const password=$('#adminNewPassword').value,confirmPassword=$('#adminNewPasswordConfirm').value;
   if(password.length<8){$('#adminPasswordStatus').textContent='Пароль должен содержать не менее 8 символов.';return}
