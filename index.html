@@ -23,7 +23,7 @@
 </div>
 <p id="authStatus" class="meta" aria-live="polite"></p>
 <div id="signedArea" style="display:none"><p id="signedEmail" class="meta"></p><div id="consentGate" style="display:none;margin:12px 0;padding:14px;border:1px solid #e5ebe8;border-radius:12px;background:#fff"></div><button id="signOut" class="chip">Выйти</button>
-<div id="ownerArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff"><h3 style="margin:0 0 10px">Мои организации</h3><div id="ownerBusinesses" class="notice">Загружаем ваши организации…</div><div id="ownerEditor" style="margin-top:12px"></div></div>
+<div id="ownerArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff"><h3 style="margin:0 0 10px">Мои организации</h3><button type="button" class="chip" id="ownerProfileButton">Мои данные предпринимателя</button><div id="ownerProfileEditor" style="margin-top:12px"></div><div id="ownerBusinesses" class="notice" style="margin-top:12px">Загружаем ваши организации…</div><div id="ownerEditor" style="margin-top:12px"></div></div>
 <div id="adminArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff">
 <h3 id="adminTitle" style="margin:0 0 8px">Панель администратора</h3>
 <p id="adminMessage" class="meta" style="margin:0 0 14px"></p>
@@ -3468,6 +3468,7 @@ async function loadAdminJournal(){
  }
  await loadNextJournalPage();
 }
+Object.assign(QAYDA_TRANSLATIONS,{"Мои данные предпринимателя":["Кәсіпкердің жеке деректері","Entrepreneur details"],"Загружаем ваши данные…":["Деректеріңіз жүктелуде…","Loading your details…"],"Данные предпринимателя":["Кәсіпкер деректері","Entrepreneur details"],"Личные и юридические данные":["Жеке және заңды деректер","Personal and legal details"],"Форма бизнеса (ИП / ТОО)":["Кәсіпкерлік нысаны (ЖК / ЖШС)","Business type (sole proprietor / LLC)"],"Контактное лицо":["Байланыс тұлғасы","Contact person"],"Юридическое наименование":["Заңды атауы","Legal name"],"Личный телефон":["Жеке телефон","Private phone"],"Личная электронная почта":["Жеке электрондық пошта","Private email"],"Банковские реквизиты (не публикуются)":["Банк деректемелері (жарияланбайды)","Bank details (not public)"],"Публичное имя":["Жария аты","Public name"],"Публичный телефон":["Жария телефон","Public phone"],"Публичная почта":["Жария электрондық пошта","Public email"],"Показывать публичное имя":["Жария атты көрсету","Show public name"],"Показывать телефон":["Телефонды көрсету","Show phone"],"Показывать почту":["Электрондық поштаны көрсету","Show email"],"Сохранить данные":["Деректерді сақтау","Save details"],"Данные предпринимателя сохранены.":["Кәсіпкер деректері сақталды.","Entrepreneur details saved."]});
 Object.assign(QAYDA_TRANSLATIONS,{"Филиалы и адреса":["Филиалдар мен мекенжайлар","Branches and addresses"],"Услуги":["Қызметтер","Services"],"Фотографии всего":["Барлық фотосуреттер","Total photos"],"Фото ожидают проверки":["Тексеруді күткен фотолар","Photos awaiting review"],"Одобренные фото":["Мақұлданған фотолар","Approved photos"]});
 async function loadAdminStats(){
  adminMessage('Загружаем статистику…');
@@ -3677,6 +3678,57 @@ async function openAdminProfile(userId, adminRows){
  if(!owned?.length){root.textContent='У этого пользователя пока нет организаций.';return}
  root.innerHTML=owned.map(x=>'<article class="card" style="margin:8px 0"><b>'+safeText(x.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(x.status))+' · Добавлена: '+(x.created_at?new Date(x.created_at).toLocaleDateString(qaydaDateLocale()):'—')+'</p>'+(x.phone?'<p class="meta">Телефон: '+safeText(x.phone)+'</p>':'')+'<button class="chip active" data-admin-profile-business="'+x.id+'">Открыть и редактировать карточку</button></article>').join('');
  root.querySelectorAll('[data-admin-profile-business]').forEach(btn=>btn.onclick=()=>openAdminBusinessEditor(btn.dataset.adminProfileBusiness,null,()=>openAdminProfile(userId,adminRows)));
+}
+async function loadOwnerProfileEditor(){
+ const root=$('#ownerProfileEditor');if(!root)return;
+ root.textContent='Загружаем ваши данные…';
+ const userResult=await supabaseClient.auth.getUser(),user=userResult.data?.user;
+ if(userResult.error||!user){root.textContent='Сессия завершена. Войдите снова.';return}
+ const {data,error}=await supabaseClient.from('entrepreneur_profiles')
+  .select('contact_name,business_form,legal_name,iin_bin,private_phone,private_email,bank_name,iban,bik,public_contact_name,public_phone,public_email,show_contact_name,show_phone,show_email')
+  .eq('user_id',user.id).maybeSingle();
+ if(error){root.textContent='Не удалось загрузить профиль: '+error.message;return}
+ const p=data||{};
+ const field=(id,label,value,type='text',attrs='')=>'<label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+safeText(value||'')+'" '+attrs+' style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">';
+ root.innerHTML='<div class="card"><h3 style="margin-top:0">Данные предпринимателя</h3><p class="meta">Личные и банковские сведения доступны только вам и главному администратору. Отдельно выберите, какие контактные данные можно показывать посетителям.</p>'+
+ '<h4>Личные и юридические данные</h4>'+
+ field('ownerProfileContact','Контактное лицо',p.contact_name)+
+ field('ownerProfileForm','Форма бизнеса (ИП / ТОО)',p.business_form)+
+ field('ownerProfileLegal','Юридическое наименование',p.legal_name)+
+ field('ownerProfileIin','ИИН / БИН',p.iin_bin,'text','inputmode="numeric" maxlength="12"')+
+ field('ownerProfilePrivatePhone','Личный телефон',p.private_phone,'tel')+
+ field('ownerProfilePrivateEmail','Личная электронная почта',p.private_email,'email')+
+ '<h4>Банковские реквизиты (не публикуются)</h4>'+
+ field('ownerProfileBank','Банк',p.bank_name)+
+ field('ownerProfileIban','IBAN',p.iban)+
+ field('ownerProfileBik','БИК',p.bik)+
+ '<h4>Контакты для посетителей</h4>'+
+ field('ownerProfilePublicName','Публичное имя',p.public_contact_name)+
+ field('ownerProfilePublicPhone','Публичный телефон',p.public_phone,'tel')+
+ field('ownerProfilePublicEmail','Публичная почта',p.public_email,'email')+
+ '<label><input type="checkbox" id="ownerProfileShowName" '+(p.show_contact_name?'checked':'')+'> Показывать публичное имя</label><br>'+
+ '<label><input type="checkbox" id="ownerProfileShowPhone" '+(p.show_phone?'checked':'')+'> Показывать телефон</label><br>'+
+ '<label><input type="checkbox" id="ownerProfileShowEmail" '+(p.show_email?'checked':'')+'> Показывать почту</label><br><br>'+
+ '<button type="button" class="chip active" id="saveOwnerProfile">Сохранить данные</button> <button type="button" class="chip" id="closeOwnerProfile">Закрыть</button><p id="ownerProfileStatus" class="meta" aria-live="polite"></p></div>';
+ $('#closeOwnerProfile').onclick=()=>{root.innerHTML=''};
+ $('#saveOwnerProfile').onclick=async()=>{
+  const value=id=>$('#'+id).value.trim()||null;
+  const payload={
+   user_id:user.id,contact_name:value('ownerProfileContact'),business_form:value('ownerProfileForm'),
+   legal_name:value('ownerProfileLegal'),iin_bin:value('ownerProfileIin'),
+   private_phone:value('ownerProfilePrivatePhone'),private_email:value('ownerProfilePrivateEmail'),
+   bank_name:value('ownerProfileBank'),iban:value('ownerProfileIban'),bik:value('ownerProfileBik'),
+   public_contact_name:value('ownerProfilePublicName'),public_phone:value('ownerProfilePublicPhone'),
+   public_email:value('ownerProfilePublicEmail'),
+   show_contact_name:$('#ownerProfileShowName').checked,show_phone:$('#ownerProfileShowPhone').checked,
+   show_email:$('#ownerProfileShowEmail').checked,updated_at:new Date().toISOString()
+  };
+  if(payload.iin_bin&&!/^\\d{12}$/.test(payload.iin_bin)){$('#ownerProfileStatus').textContent='ИИН / БИН должен содержать 12 цифр.';return}
+  const button=$('#saveOwnerProfile');button.disabled=true;$('#ownerProfileStatus').textContent='Сохраняем…';
+  const saved=await supabaseClient.from('entrepreneur_profiles').upsert(payload,{onConflict:'user_id'});
+  if(saved.error){$('#ownerProfileStatus').textContent='Не удалось сохранить данные: '+saved.error.message;button.disabled=false;return}
+  $('#ownerProfileStatus').textContent='Данные предпринимателя сохранены.';button.disabled=false;
+ };
 }
 async function loadOwnerBusinesses(){
  const root=$('#ownerBusinesses');if(!root)return;
@@ -3923,6 +3975,7 @@ async function addBusiness(ev){
   }
 }
 function setupOwner(){
+ $('#ownerProfileButton').onclick=loadOwnerProfileEditor;
  $('#signUp').onclick=async()=>{try{const t=await loadCurrentTerms();if(!t){$('#authStatus').textContent='Регистрация недоступна: оферта не опубликована.';return}$('#signupTermsBody').innerHTML='<b>'+esc(t.title)+' · версия '+esc(t.version)+'</b><details style="margin-top:8px;max-height:180px;overflow:auto"><summary>Прочитать оферту</summary><pre style="white-space:pre-wrap;font:inherit">'+esc(qaydaTermsDisplayBody(t.body))+'</pre></details>';$('#signupTerms').style.display='block';$('#authStatus').textContent='Прочитайте оферту, отметьте согласие и нажмите «Продолжить регистрацию».'}catch(e){$('#authStatus').textContent='Ошибка загрузки оферты: '+e.message}};$('#confirmSignupTerms').onclick=()=>authAction('signup');$('#signIn').onclick=()=>authAction('signin');
  $('#signOut').onclick=async()=>{await supabaseClient.auth.signOut();showAuth(null);$('#authStatus').textContent='Вы вышли из аккаунта.'};
  $('#businessForm').addEventListener('submit',addBusiness);
