@@ -33,6 +33,7 @@
 <button type="button" class="chip" id="loadCategories">Категории</button>
 <button type="button" class="chip" id="loadStats">Статистика</button>
 <button type="button" class="chip" id="loadPhotos">Фотографии</button>
+<button type="button" class="chip" id="loadRatingReports">Жалобы на оценки</button>
 <button type="button" class="chip" id="loadJournal" style="display:none">Журнал действий</button>
 <button type="button" class="chip" id="loadAdmins" style="display:none">Администраторы</button>
 <button type="button" class="chip" id="loadTerms" style="display:none">Оферта</button>
@@ -468,9 +469,49 @@ async function loadAdminPhotos(){
 async function moderatePhoto(id,status){
  const label=status==='approved'?'одобрить':'отклонить';
  if(!confirm('Вы действительно хотите '+label+' эту фотографию?'))return;
- const {error}=await supabaseClient.from('business_photos').update({status}).eq('id',id).eq('status','pending');
+ const rejection_reason=status==='rejected'?prompt('Причина отклонения фотографии:'):null;
+ if(status==='rejected'&&(!rejection_reason||!rejection_reason.trim()))return;
+ const {data:{user}}=await supabaseClient.auth.getUser();
+ const {error}=await supabaseClient.from('business_photos').update({status,reviewed_by:user?.id||null,reviewed_at:new Date().toISOString(),rejection_reason:status==='rejected'?rejection_reason.trim():null}).eq('id',id).eq('status','pending');
  if(error){alert('Не удалось изменить статус фотографии: '+error.message);return}
  await loadAdminPhotos();
+}
+async function loadAdminRatingReports(){
+ adminMessage('Загружаем жалобы на оценки…');
+ const {data:reports,error}=await supabaseClient.from('rating_reports')
+  .select('id,rating_id,business_id,reporter_id,reason,status,created_at')
+  .eq('status','pending').order('created_at',{ascending:true});
+ if(error){adminMessage('Не удалось загрузить жалобы: '+safeText(error.message));return}
+ if(!reports?.length){adminMessage('Новых жалоб на оценки нет.');return}
+ const ratingIds=[...new Set(reports.map(x=>x.rating_id))],businessIds=[...new Set(reports.map(x=>x.business_id))];
+ const [rr,bb]=await Promise.all([
+  supabaseClient.from('ratings').select('id,score,created_at,is_excluded,excluded_reason').in('id',ratingIds),
+  supabaseClient.from('businesses').select('id,name').in('id',businessIds)
+ ]);
+ if(rr.error||bb.error){adminMessage('Не удалось загрузить оценки или организации: '+safeText(rr.error?.message||bb.error?.message));return}
+ const ratings=Object.fromEntries((rr.data||[]).map(x=>[x.id,x]));
+ const businesses=Object.fromEntries((bb.data||[]).map(x=>[x.id,x.name]));
+ const html=reports.map(r=>{
+  const rating=ratings[r.rating_id]||{};
+  return '<article class="card" style="margin:10px 0"><b>'+safeText(businesses[r.business_id]||'Организация')+'</b><p>Оценка: <b>'+safeText(rating.score??'—')+'/5</b> · '+(rating.created_at?new Date(rating.created_at).toLocaleString('ru-RU'):'—')+'</p><p>Причина жалобы: '+safeText(r.reason)+'</p><p class="meta">Получена: '+(r.created_at?new Date(r.created_at).toLocaleString('ru-RU'):'—')+(rating.is_excluded?' · Оценка уже исключена из рейтинга':'')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-exclude-rating="'+r.id+'">Исключить оценку</button><button class="chip" data-dismiss-rating="'+r.id+'">Отклонить жалобу</button></div></article>';
+ }).join('');
+ adminMessage('<h3>Жалобы на оценки</h3>'+html);
+ document.querySelectorAll('[data-exclude-rating]').forEach(b=>b.onclick=()=>resolveRatingReport(b.dataset.excludeRating,'exclude'));
+ document.querySelectorAll('[data-dismiss-rating]').forEach(b=>b.onclick=()=>resolveRatingReport(b.dataset.dismissRating,'dismiss'));
+}
+async function resolveRatingReport(reportId,action){
+ const report=(await supabaseClient.from('rating_reports').select('id,rating_id').eq('id',reportId).maybeSingle()).data;
+ if(!report){alert('Жалоба не найдена.');return}
+ if(action==='exclude'){
+  const reason=prompt('Причина исключения оценки из рейтинга:');if(reason===null||!reason.trim())return;
+  const {error}=await supabaseClient.from('ratings').update({is_excluded:true,excluded_reason:reason.trim(),excluded_at:new Date().toISOString()}).eq('id',report.rating_id);
+  if(error){alert('Не удалось исключить оценку: '+error.message);return}
+ }else{
+  if(!confirm('Отклонить жалобу и оставить оценку в рейтинге?'))return;
+ }
+ const {error}=await supabaseClient.from('rating_reports').update({status:action==='exclude'?'reviewed':'dismissed'}).eq('id',reportId);
+ if(error){alert('Оценка обработана, но статус жалобы не обновлён: '+error.message);return}
+ await loadAdminRatingReports();
 }
 async function loadAdminJournal(){
  adminMessage('Загружаем журнал действий…');
@@ -622,6 +663,7 @@ function setupAdminPanel(){
  $('#loadDirectory').onclick=loadAdminDirectory;
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
  $('#loadAdmins').onclick=loadAdminManagement;$('#loadJournal').onclick=loadAdminJournal;
+ $('#loadRatingReports').onclick=loadAdminRatingReports;
  $('#loadTerms').onclick=loadAdminTerms;
 }
 
