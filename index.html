@@ -18,6 +18,7 @@
 <button id="signUp" class="chip">Регистрация</button><button id="signIn" class="chip">Войти</button></div>
 <p id="authStatus" class="meta" aria-live="polite"></p>
 <div id="signedArea" style="display:none"><p id="signedEmail" class="meta"></p><button id="signOut" class="chip">Выйти</button>
+<div id="ownerArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff"><h3 style="margin:0 0 10px">Мои организации</h3><div id="ownerBusinesses" class="notice">Загружаем ваши организации…</div><div id="ownerEditor" style="margin-top:12px"></div></div>
 <div id="adminArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff">
 <h3 id="adminTitle" style="margin:0 0 8px">Панель администратора</h3>
 <p id="adminMessage" class="meta" style="margin:0 0 14px"></p>
@@ -73,12 +74,14 @@ async function showAuth(session){
  if(!yes){
    $('#businessForm').style.display='grid';
    $('#adminArea').style.display='none';
+   $('#ownerArea').style.display='none';
    $('#loadAdmins').style.display='none';
    return;
  }
  $('#signedEmail').textContent='Вы вошли как: '+session.user.email+' · проверяем права доступа…';
  $('#businessForm').style.display='none';
  $('#adminArea').style.display='none';
+ $('#ownerArea').style.display='none';
  try{
    const {data:admin,error}=await supabaseClient
      .from('admins')
@@ -93,19 +96,25 @@ async function showAuth(session){
      $('#adminMessage').textContent='Главный администратор. Управление доступом выполняется через защищённые функции Supabase.';
      $('#loadAdmins').style.display='inline-block';
      $('#adminArea').style.display='block';
+     $('#ownerArea').style.display='none';
    }else if(admin?.role==='admin'){
      setupAdminPanel();
      $('#adminTitle').textContent='Панель администратора';
      $('#adminMessage').textContent='Обычный администратор. Доступ к управлению другими администраторами закрыт.';
      $('#loadAdmins').style.display='none';
      $('#adminArea').style.display='block';
+     $('#ownerArea').style.display='none';
    }else{
      $('#businessForm').style.display='grid';
+     $('#ownerArea').style.display='block';
      $('#signedEmail').textContent='Вы вошли как предприниматель: '+session.user.email;
+     await loadOwnerBusinesses();
    }
  }catch(e){
    $('#businessForm').style.display='grid';
+   $('#ownerArea').style.display='block';
    $('#signedEmail').textContent='Вы вошли как: '+session.user.email;
+   await loadOwnerBusinesses();
    $('#authStatus').textContent='Не удалось проверить роль администратора: '+(e.message||'ошибка доступа к admins')+'. Оставлен кабинет предпринимателя.';
  }
 }
@@ -217,6 +226,38 @@ async function openAdminProfile(userId, adminRows){
  if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
  if(!owned?.length){root.textContent='У этого пользователя пока нет организаций.';return}
  root.innerHTML=owned.map(x=>'<article class="card" style="margin:8px 0"><b>'+safeText(x.name)+'</b><p class="meta">Статус: '+safeText(x.status)+' · Добавлена: '+(x.created_at?new Date(x.created_at).toLocaleDateString('ru-RU'):'—')+'</p>'+(x.phone?'<p class="meta">Телефон: '+safeText(x.phone)+'</p>':'')+'</article>').join('');
+}
+async function loadOwnerBusinesses(){
+ const root=$('#ownerBusinesses');if(!root)return;
+ root.textContent='Загружаем ваши организации…';
+ const {data,error}=await supabaseClient.from('businesses')
+  .select('id,name,description,phone,status,created_at,branches(id,city,address,phone)')
+  .eq('owner_id',(await supabaseClient.auth.getUser()).data.user.id)
+  .order('created_at',{ascending:false});
+ if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
+ if(!data?.length){root.textContent='У вас пока нет добавленных организаций.';return}
+ root.innerHTML=data.map(b=>'<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(b.status)+' · '+safeText((b.branches||[])[0]?.address||'Адрес не указан')+'</p><button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button></article>').join('');
+ document.querySelectorAll('[data-owner-edit]').forEach(btn=>btn.onclick=()=>openOwnerBusinessEditor(btn.dataset.ownerEdit,data));
+}
+function openOwnerBusinessEditor(id,items){
+ const b=items.find(x=>x.id===id);if(!b)return;
+ const br=(b.branches||[])[0]||{};
+ $('#ownerEditor').innerHTML='<div class="card"><h3 style="margin-top:0">Страница организации</h3><label>Название</label><input id="ownName" maxlength="120" value="'+safeText(b.name)+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Описание</label><textarea id="ownDescription" maxlength="1500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b.description||'')+'</textarea><label>Телефон</label><input id="ownPhone" value="'+safeText(b.phone||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Адрес</label><input id="ownAddress" maxlength="250" value="'+safeText(br.address||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><p class="meta">Статус карточки: '+safeText(b.status)+'. Изменения сохраняются после нажатия кнопки.</p><button class="chip active" id="saveOwnerBusiness">Сохранить изменения</button> <button class="chip" id="cancelOwnerEdit">Закрыть</button><p id="ownerEditStatus" class="meta" aria-live="polite"></p></div>';
+ $('#cancelOwnerEdit').onclick=()=>{$('#ownerEditor').innerHTML=''};
+ $('#saveOwnerBusiness').onclick=async()=>{
+  const name=$('#ownName').value.trim(),description=$('#ownDescription').value.trim(),phone=$('#ownPhone').value.trim(),address=$('#ownAddress').value.trim();
+  if(!name||!address){$('#ownerEditStatus').textContent='Название и адрес обязательны.';return}
+  $('#saveOwnerBusiness').disabled=true;$('#ownerEditStatus').textContent='Сохраняем…';
+  const {error}=await supabaseClient.from('businesses').update({name,description:description||null,phone:phone||null}).eq('id',id);
+  if(error){$('#ownerEditStatus').textContent='Ошибка сохранения: '+error.message;$('#saveOwnerBusiness').disabled=false;return}
+  if(br.id){
+   const {error:branchError}=await supabaseClient.from('branches').update({address,phone:phone||null}).eq('id',br.id);
+   if(branchError){$('#ownerEditStatus').textContent='Основные данные сохранены, но адрес не обновлён: '+branchError.message;$('#saveOwnerBusiness').disabled=false;return}
+  }
+  $('#ownerEditStatus').textContent='Изменения сохранены.';
+  await loadOwnerBusinesses();
+  $('#saveOwnerBusiness').disabled=false;
+ };
 }
 function setupAdminPanel(){
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;
