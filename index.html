@@ -3522,9 +3522,15 @@ async function loadAdminPhotos(){
   document.querySelectorAll('[data-photo-primary]').forEach(b=>b.onclick=async()=>{
    if(!qaydaConfirm('Сделать эту фотографию главной?'))return;
    b.disabled=true;
-   const r=await supabaseClient.rpc('admin_set_primary_business_photo',{p_photo_id:b.dataset.photoPrimary});
-   if(r.error){qaydaAlert('Не удалось назначить главное фото: '+r.error.message);b.disabled=false;return}
-   await loadAdminPhotos();
+   try{
+    const r=await supabaseClient.rpc('admin_set_primary_business_photo',{p_photo_id:b.dataset.photoPrimary});
+    if(r.error){qaydaAlert('Не удалось назначить главное фото: '+r.error.message);return}
+    await loadAdminPhotos();
+   }catch(e){
+    qaydaAlert('Неожиданная ошибка назначения главного фото: '+(e?.message||'попробуйте ещё раз.'));
+   }finally{
+    b.disabled=false;
+   }
   });
  };
  adminMessage('<h3 style="margin-top:0">Фотографии организаций</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="adminPhotoSearch" type="search" placeholder="Поиск по организации или ID фото" style="flex:1;min-width:180px;padding:11px;border:1px solid #e5ebe8;border-radius:10px"><select id="adminPhotoStatus" style="padding:11px;border:1px solid #e5ebe8;border-radius:10px"><option value="all">Все статусы</option><option value="pending">Ожидают проверки</option><option value="approved">Одобренные</option><option value="rejected">Скрытые / отклонённые</option></select></div><p id="adminPhotosCount" class="meta">Загружаем…</p><div id="adminPhotosResults"></div><button class="chip active" id="adminPhotosMore">Загрузить ещё</button>');
