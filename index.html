@@ -2853,7 +2853,38 @@ function renderBusinesses(){
   root.append(card);
  });
 }
-async function init(){qaydaInitLanguage();if(!window.supabase){setStatus('Не загрузилась библиотека Supabase. Проверьте интернет и откройте сайт через веб-хостинг.');$('#categories').innerHTML='<span class="meta">Ожидает подключения</span>';$('#cards').innerHTML='<div class="notice">Настройки проекта уже встроены. Для подключения откройте сайт через интернет-хостинг, а не из ZIP-архива.</div>';return}if(!window.QAYDA_CONFIG||!QAYDA_CONFIG.url||!QAYDA_CONFIG.anonKey){setStatus('Не найдены настройки подключения.');return}
+async function init(){Object.assign(QAYDA_TRANSLATIONS,{
+ "Неожиданная ошибка изменения филиала: ":["Филиалды өзгерту кезінде күтпеген қате: ","Unexpected error while editing branch: ","Неожиданная ошибка изменения филиала: "],
+ "Неожиданная ошибка удаления филиала: ":["Филиалды жою кезінде күтпеген қате: ","Unexpected error while deleting branch: ","Неожиданная ошибка удаления филиала: "],
+ "Неожиданная ошибка изменения услуги: ":["Қызметті өзгерту кезінде күтпеген қате: ","Unexpected error while editing service: ","Неожиданная ошибка изменения услуги: "],
+ "Неожиданная ошибка удаления услуги: ":["Қызметті жою кезінде күтпеген қате: ","Unexpected error while deleting service: ","Неожиданная ошибка удаления услуги: "],
+ "Неожиданная ошибка добавления услуги: ":["Қызметті қосу кезінде күтпеген қате: ","Unexpected error while adding service: ","Неожиданная ошибка добавления услуги: "],
+ "Неожиданная ошибка загрузки фото: ":["Фотосуретті жүктеу кезінде күтпеген қате: ","Unexpected error while uploading photo: ","Неожиданная ошибка загрузки фото: "],
+ "Неожиданная ошибка назначения главного фото: ":["Негізгі фотосуретті тағайындау кезінде күтпеген қате: ","Unexpected error while setting the main photo: ","Неожиданная ошибка назначения главного фото: "],
+ "Неожиданная ошибка изменения категории: ":["Санатты өзгерту кезінде күтпеген қате: ","Unexpected error while editing category: ","Неожиданная ошибка изменения категории: "],
+ "Неожиданная ошибка удаления категории: ":["Санатты жою кезінде күтпеген қате: ","Unexpected error while deleting category: ","Неожиданная ошибка удаления категории: "],
+ "Неожиданная ошибка добавления категории: ":["Санатты қосу кезінде күтпеген қате: ","Unexpected error while adding category: ","Неожиданная ошибка добавления категории: "],
+ "Неожиданная ошибка при проверке заявки: ":["Өтінімді тексеру кезінде күтпеген қате: ","Unexpected error while reviewing application: ","Неожиданная ошибка при проверке заявки: "],
+ "Неожиданная ошибка сохранения графика: ":["Кестені сақтау кезінде күтпеген қате: ","Unexpected error while saving hours: ","Неожиданная ошибка сохранения графика: "],
+ "Неожиданная ошибка добавления филиала: ":["Филиалды қосу кезінде күтпеген қате: ","Unexpected error while adding branch: ","Неожиданная ошибка добавления филиала: "],
+ "Неожиданная ошибка открытия карточки: ":["Карточканы ашу кезінде күтпеген қате: ","Unexpected error while opening listing: ","Неожиданная ошибка открытия карточки: "],
+ "Неожиданная ошибка смены пароля: ":["Құпиясөзді өзгерту кезінде күтпеген қате: ","Unexpected error while changing password: ","Неожиданная ошибка смены пароля: "],
+ "Не удалось открыть раздел «":["Бөлімді ашу мүмкін болмады «","Could not open section “","Не удалось открыть раздел «"],
+ "обзор":["шолу","overview","обзор"],
+ "предприниматели":["кәсіпкерлер","entrepreneurs","предприниматели"],
+ "организации":["ұйымдар","organizations","организации"],
+ "заявки":["өтінімдер","applications","заявки"],
+ "категории":["санаттар","categories","категории"],
+ "статистика":["статистика","statistics","статистика"],
+ "фотографии":["фотосуреттер","photos","фотографии"],
+ "администраторы":["әкімшілер","administrators","администраторы"],
+ "журнал":["журнал","log","журнал"],
+ "оферта":["оферта","terms","оферта"],
+ "праздничное оформление":["мерекелік безендіру","festive branding","праздничное оформление"],
+ "Временный файл очищен.":["Уақытша файл тазартылды.","Temporary file cleaned up.","Временный файл очищен."],
+ "Фото загружено и отправлено на проверку.":["Фото жүктеліп, тексеруге жіберілді.","Photo uploaded and submitted for review.","Фото загружено и отправлено на проверку."]
+});
+qaydaInitLanguage();if(!window.supabase){setStatus('Не загрузилась библиотека Supabase. Проверьте интернет и откройте сайт через веб-хостинг.');$('#categories').innerHTML='<span class="meta">Ожидает подключения</span>';$('#cards').innerHTML='<div class="notice">Настройки проекта уже встроены. Для подключения откройте сайт через интернет-хостинг, а не из ZIP-архива.</div>';return}if(!window.QAYDA_CONFIG||!QAYDA_CONFIG.url||!QAYDA_CONFIG.anonKey){setStatus('Не найдены настройки подключения.');return}
 supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();loadPublicFestiveBranding();try{const [cr,br]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en').order('name_ru'),supabaseClient.rpc('qayda_public_catalog')]);if(cr.error)throw cr.error;if(br.error)throw br.error;categories=cr.data||[];businesses=br.data||[];renderCategories();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=qaydaCategoryName(c);sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
 let currentTermsDocument=null;
 function qaydaTermsDisplayBody(body){return String(body||'').replace(/\[\[OPERATOR_DATA_START\]\]/g,'').replace(/\[\[OPERATOR_DATA_END\]\]/g,'').trim()}
@@ -3065,7 +3096,7 @@ Object.assign(QAYDA_TRANSLATIONS,{
 function setAdminNav(activeId){const nav=document.querySelector('#adminArea .admin-nav');if(!nav)return;nav.querySelectorAll('button').forEach(button=>{const active=button.id===activeId;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'page':'false');button.setAttribute('aria-controls','adminContent');if(active){const navRect=nav.getBoundingClientRect(),buttonRect=button.getBoundingClientRect();if(buttonRect.left<navRect.left)nav.scrollLeft-=navRect.left-buttonRect.left;else if(buttonRect.right>navRect.right)nav.scrollLeft+=buttonRect.right-navRect.right;}})}
 function adminMessage(t){$('#adminContent').innerHTML=t}
 function runAdminSection(loader,label){
- return async()=>{try{await loader()}catch(e){adminMessage('Не удалось открыть раздел «'+safeText(label)+'»: '+safeText(e?.message||'неизвестная ошибка. Повторите попытку.'))}};
+ return async()=>{try{await loader()}catch(e){adminMessage('Не удалось открыть раздел «'+safeText(qaydaTranslateText(label,qaydaLanguage))+'»: '+safeText(e?.message||'неизвестная ошибка. Повторите попытку.'))}};
 }
 function safeText(v){return esc(v==null?'':v)}
 function qaydaStatusLabel(status){
