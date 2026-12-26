@@ -2869,7 +2869,7 @@ async function init(){Object.assign(QAYDA_TRANSLATIONS,{
  "Неожиданная ошибка добавления филиала: ":["Филиалды қосу кезінде күтпеген қате: ","Unexpected error while adding branch: ","Неожиданная ошибка добавления филиала: "],
  "Неожиданная ошибка открытия карточки: ":["Карточканы ашу кезінде күтпеген қате: ","Unexpected error while opening listing: ","Неожиданная ошибка открытия карточки: "],
  "Неожиданная ошибка смены пароля: ":["Құпиясөзді өзгерту кезінде күтпеген қате: ","Unexpected error while changing password: ","Неожиданная ошибка смены пароля: "],
- "Не удалось открыть раздел «":["Бөлімді ашу мүмкін болмады «","Could not open section “","Не удалось открыть раздел «"],
+ "Не удалось открыть раздел: ":["Бөлімді ашу мүмкін болмады: ","Could not open section: ","Не удалось открыть раздел: "],
  "обзор":["шолу","overview","обзор"],
  "предприниматели":["кәсіпкерлер","entrepreneurs","предприниматели"],
  "организации":["ұйымдар","organizations","организации"],
@@ -3096,7 +3096,7 @@ Object.assign(QAYDA_TRANSLATIONS,{
 function setAdminNav(activeId){const nav=document.querySelector('#adminArea .admin-nav');if(!nav)return;nav.querySelectorAll('button').forEach(button=>{const active=button.id===activeId;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'page':'false');button.setAttribute('aria-controls','adminContent');if(active){const navRect=nav.getBoundingClientRect(),buttonRect=button.getBoundingClientRect();if(buttonRect.left<navRect.left)nav.scrollLeft-=navRect.left-buttonRect.left;else if(buttonRect.right>navRect.right)nav.scrollLeft+=buttonRect.right-navRect.right;}})}
 function adminMessage(t){$('#adminContent').innerHTML=t}
 function runAdminSection(loader,label){
- return async()=>{try{await loader()}catch(e){adminMessage('Не удалось открыть раздел «'+safeText(qaydaTranslateText(label,qaydaLanguage))+'»: '+safeText(e?.message||'неизвестная ошибка. Повторите попытку.'))}};
+ return async()=>{try{await loader()}catch(e){adminMessage('Не удалось открыть раздел: '+safeText(qaydaTranslateText(label,qaydaLanguage))+'. '+safeText(e?.message||'неизвестная ошибка. Повторите попытку.'))}};
 }
 function safeText(v){return esc(v==null?'':v)}
 function qaydaStatusLabel(status){
