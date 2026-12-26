@@ -3059,7 +3059,7 @@ Object.assign(QAYDA_TRANSLATIONS,{
     "Paused by owner"
   ]
 });
-function setAdminNav(activeId){document.querySelectorAll('#adminArea .admin-nav button').forEach(button=>{const active=button.id===activeId;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'page':'false')})}
+function setAdminNav(activeId){const nav=document.querySelector('#adminArea .admin-nav');if(!nav)return;nav.querySelectorAll('button').forEach(button=>{const active=button.id===activeId;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'page':'false');button.setAttribute('aria-controls','adminContent');if(active){const navRect=nav.getBoundingClientRect(),buttonRect=button.getBoundingClientRect();if(buttonRect.left<navRect.left)nav.scrollLeft-=navRect.left-buttonRect.left;else if(buttonRect.right>navRect.right)nav.scrollLeft+=buttonRect.right-navRect.right;}})}
 function adminMessage(t){$('#adminContent').innerHTML=t}
 function safeText(v){return esc(v==null?'':v)}
 function qaydaStatusLabel(status){
