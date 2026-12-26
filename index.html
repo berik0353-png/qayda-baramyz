@@ -867,6 +867,7 @@ async function loadAdminJournal(){
  }
  await loadNextJournalPage();
 }
+Object.assign(QAYDA_TRANSLATIONS,{"Филиалы и адреса":["Филиалдар мен мекенжайлар","Branches and addresses"],"Услуги":["Қызметтер","Services"],"Фотографии всего":["Барлық фотосуреттер","Total photos"],"Фото ожидают проверки":["Тексеруді күткен фотолар","Photos awaiting review"],"Одобренные фото":["Мақұлданған фотолар","Approved photos"]});
 async function loadAdminStats(){
  adminMessage('Загружаем статистику…');
  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
@@ -882,6 +883,10 @@ async function loadAdminStats(){
   ...statuses.map(status=>supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status',status)),
   supabaseClient.from('categories').select('id',{count:'exact',head:true}),
   supabaseClient.from('business_photos').select('id',{count:'exact',head:true}),
+  supabaseClient.from('branches').select('id',{count:'exact',head:true}),
+  supabaseClient.from('services').select('id',{count:'exact',head:true}),
+  supabaseClient.from('business_photos').select('id',{count:'exact',head:true}).eq('status','pending'),
+  supabaseClient.from('business_photos').select('id',{count:'exact',head:true}).eq('status','approved'),
   ...(isSuperAdmin?[
    supabaseClient.from('entrepreneur_profiles').select('user_id',{count:'exact',head:true}),
    supabaseClient.rpc('qayda_admin_list')
@@ -891,10 +896,12 @@ async function loadAdminStats(){
  if(failed){adminMessage('Ошибка статистики: '+safeText(failed.error.message));return}
  const counts=Object.fromEntries(statuses.map((status,i)=>[status,requests[i].count||0]));
  const catCount=requests[5].count||0,photoCount=requests[6].count||0;
+ const branchCount=requests[7].count||0,serviceCount=requests[8].count||0;
+ const pendingPhotoCount=requests[9].count||0,approvedPhotoCount=requests[10].count||0;
  const privilegedCards=isSuperAdmin
-  ?'<article class="card"><b>Профили предпринимателей</b><h2>'+(requests[7].count||0)+'</h2></article><article class="card"><b>Администраторы</b><h2>'+((requests[8].data||[]).length)+'</h2></article>'
+  ?'<article class="card"><b>Профили предпринимателей</b><h2>'+(requests[11].count||0)+'</h2></article><article class="card"><b>Администраторы</b><h2>'+((requests[12].data||[]).length)+'</h2></article>'
   :'';
- adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><div class="cards"><article class="card"><b>Активные организации</b><h2>'+counts.active+'</h2></article><article class="card"><b>Ожидают проверки</b><h2>'+counts.pending+'</h2></article><article class="card"><b>Требуют исправлений</b><h2>'+counts.needs_changes+'</h2></article><article class="card"><b>Отклонены</b><h2>'+counts.rejected+'</h2></article><article class="card"><b>В архиве</b><h2>'+counts.archived+'</h2></article><article class="card"><b>Категории</b><h2>'+catCount+'</h2></article><article class="card"><b>Фотографии</b><h2>'+photoCount+'</h2></article>'+privilegedCards+'</div>');
+ adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><div class="cards"><article class="card"><b>Активные организации</b><h2>'+counts.active+'</h2></article><article class="card"><b>Ожидают проверки</b><h2>'+counts.pending+'</h2></article><article class="card"><b>Требуют исправлений</b><h2>'+counts.needs_changes+'</h2></article><article class="card"><b>Отклонены</b><h2>'+counts.rejected+'</h2></article><article class="card"><b>В архиве</b><h2>'+counts.archived+'</h2></article><article class="card"><b>Категории</b><h2>'+catCount+'</h2></article><article class="card"><b>Филиалы и адреса</b><h2>'+branchCount+'</h2></article><article class="card"><b>Услуги</b><h2>'+serviceCount+'</h2></article><article class="card"><b>Фотографии всего</b><h2>'+photoCount+'</h2></article><article class="card"><b>Фото ожидают проверки</b><h2>'+pendingPhotoCount+'</h2></article><article class="card"><b>Одобренные фото</b><h2>'+approvedPhotoCount+'</h2></article>'+privilegedCards+'</div>');
 }
 async function loadFestiveBranding(){
  adminMessage('Загружаем настройки праздничного оформления…');
