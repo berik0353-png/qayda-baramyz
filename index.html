@@ -23,6 +23,7 @@
 <p id="adminMessage" class="meta" style="margin:0 0 14px"></p>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
 <button type="button" class="chip active" id="loadPending">Заявки на проверку</button>
+<button type="button" class="chip" id="loadDirectory">Все организации</button>
 <button type="button" class="chip" id="loadCategories">Категории</button>
 <button type="button" class="chip" id="loadStats">Статистика</button>
 <button type="button" class="chip" id="loadPhotos">Фотографии</button>
@@ -183,6 +184,101 @@ async function loadAdminCategories(){
   categories=cr||[];renderCategories();await loadAdminCategories();
  });
 }
+
+async function loadAdminDirectory(){
+ adminMessage('Загружаем организации…');
+ const {data,error}=await supabaseClient.from('businesses')
+  .select('id,name,status,owner_id,phone,category_id,created_at,branches(id,city,address,phone)')
+  .order('created_at',{ascending:false});
+ if(error){adminMessage('Не удалось загрузить организации: '+safeText(error.message));return}
+ const rows=(data||[]).map(b=>{
+  const br=(b.branches||[])[0]||{};
+  return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(b.status)+' · '+safeText(br.city||'Шымкент')+', '+safeText(br.address||'Адрес не указан')+'</p><button class="chip active" data-edit-business="'+b.id+'">Открыть и редактировать</button></article>';
+ }).join('');
+ adminMessage('<div style="display:grid;gap:10px"><button class="chip active" id="newAdminBusiness">+ Создать организацию</button><h3>Все организации ('+(data||[]).length+')</h3>'+(rows||'<p class="meta">Организаций пока нет.</p>')+'</div>');
+ $('#newAdminBusiness').onclick=()=>openAdminBusinessEditor(null);
+ document.querySelectorAll('[data-edit-business]').forEach(b=>b.onclick=()=>openAdminBusinessEditor(b.dataset.editBusiness));
+}
+async function openAdminBusinessEditor(id){
+ adminMessage('Загружаем карточку…');
+ let b=null,branch=null,services=[];
+ if(id){
+  const r=await supabaseClient.from('businesses')
+   .select('id,name,description,phone,category_id,status,owner_id,promotion_text,branches(id,city,address,phone)')
+   .eq('id',id).single();
+  if(r.error){adminMessage('Не удалось открыть карточку: '+safeText(r.error.message));return}
+  b=r.data;branch=(b.branches||[])[0]||null;
+  const sr=await supabaseClient.from('services').select('id,name,description,price').eq('business_id',id).order('created_at',{ascending:false});
+  if(sr.error){adminMessage('Карточка открыта, но услуги не загрузились: '+safeText(sr.error.message));return}
+  services=sr.data||[];
+ }
+ const categoryOptions='<option value="">Без категории</option>'+categories.map(c=>'<option value="'+c.id+'" '+(b?.category_id===c.id?'selected':'')+'>'+safeText(c.name_ru)+'</option>').join('');
+ const html='<div class="card"><button class="chip" id="backAdminDirectory">← К списку</button><h3>'+(b?'Редактирование организации':'Новая организация')+'</h3>'+
+ '<label>Название *</label><input id="admBizName" maxlength="120" value="'+safeText(b?.name||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Категория</label><select id="admBizCategory" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+categoryOptions+'</select>'+
+ '<label>Описание</label><textarea id="admBizDescription" maxlength="1500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b?.description||'')+'</textarea>'+
+ '<label>Телефон организации</label><input id="admBizPhone" value="'+safeText(b?.phone||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Адрес филиала *</label><input id="admBizAddress" maxlength="250" value="'+safeText(branch?.address||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Статус</label><select id="admBizStatus" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+['pending','active','needs_changes','rejected','archived'].map(s=>'<option value="'+s+'" '+((b?.status||'pending')===s?'selected':'')+'>'+s+'</option>').join('')+'</select>'+
+ '<label>Акция / специальное предложение</label><textarea id="admBizPromotion" maxlength="500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b?.promotion_text||'')+'</textarea>'+
+ '<button class="chip active" id="saveAdminBusiness">Сохранить карточку</button><p id="admSaveStatus" class="meta"></p></div>'+
+ (b?'<div class="card" style="margin-top:12px"><h3>Услуги и товары</h3><div id="adminServices">'+(services.map(s=>'<div class="notice" style="margin:6px 0"><b>'+safeText(s.name)+'</b> · '+safeText(s.price??'Цена не указана')+'<p class="meta">'+safeText(s.description||'')+'</p><button class="chip" data-del-service="'+s.id+'">Удалить</button></div>').join('')||'<p class="meta">Услуг пока нет.</p>')+'</div><input id="newServiceName" placeholder="Название услуги / товара" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newServicePrice" type="number" min="0" step="0.01" placeholder="Цена" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><textarea id="newServiceDescription" placeholder="Описание" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"></textarea><button class="chip active" id="addAdminService">Добавить услугу</button></div>'+
+ '<div class="card" style="margin-top:12px"><h3>Фотографии</h3><input id="adminPhotoFile" type="file" accept="image/jpeg,image/png,image/webp"><button class="chip active" id="uploadAdminPhoto">Загрузить фото на проверку</button><p id="adminPhotoStatus" class="meta"></p></div>':'<p class="meta">Сначала сохраните организацию, чтобы добавить услуги и фотографии.</p>');
+ adminMessage(html);
+ $('#backAdminDirectory').onclick=loadAdminDirectory;
+ $('#saveAdminBusiness').onclick=async()=>{
+  const name=$('#admBizName').value.trim(),address=$('#admBizAddress').value.trim(),category_id=$('#admBizCategory').value||null;
+  if(!name||!address){$('#admSaveStatus').textContent='Название и адрес обязательны.';return}
+  const {data:{user}}=await supabaseClient.auth.getUser();
+  const patch={name,category_id,description:$('#admBizDescription').value.trim()||null,phone:$('#admBizPhone').value.trim()||null,status:$('#admBizStatus').value,promotion_text:$('#admBizPromotion').value.trim()||null};
+  $('#saveAdminBusiness').disabled=true;$('#admSaveStatus').textContent='Сохраняем…';
+  let businessId=id;
+  if(id){
+   const r=await supabaseClient.from('businesses').update(patch).eq('id',id).select('id').single();
+   if(r.error){$('#admSaveStatus').textContent='Ошибка: '+r.error.message;$('#saveAdminBusiness').disabled=false;return}
+  }else{
+   const r=await supabaseClient.from('businesses').insert({...patch,owner_id:null}).select('id').single();
+   if(r.error){$('#admSaveStatus').textContent='Ошибка создания: '+r.error.message;$('#saveAdminBusiness').disabled=false;return}
+   businessId=r.data.id;
+  }
+  const branchPatch={business_id:businessId,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:$('#admBizPhone').value.trim()||null};
+  const brResult=branch?await supabaseClient.from('branches').update(branchPatch).eq('id',branch.id):await supabaseClient.from('branches').insert(branchPatch);
+  if(brResult.error){$('#admSaveStatus').textContent='Карточка сохранена, но адрес не сохранён: '+brResult.error.message;$('#saveAdminBusiness').disabled=false;return}
+  $('#admSaveStatus').textContent='Карточка и адрес сохранены.';
+  if(!id) await openAdminBusinessEditor(businessId); else await loadAdminDirectory();
+  $('#saveAdminBusiness').disabled=false;
+ };
+ if(b){
+  document.querySelectorAll('[data-del-service]').forEach(btn=>btn.onclick=async()=>{
+   if(!confirm('Удалить эту услугу?'))return;
+   const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.delService);
+   if(r.error){alert('Ошибка удаления: '+r.error.message);return}
+   await openAdminBusinessEditor(id);
+  });
+  $('#addAdminService').onclick=async()=>{
+   const name=$('#newServiceName').value.trim(),price=$('#newServicePrice').value;
+   if(!name){alert('Введите название услуги.');return}
+   const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:$('#newServiceDescription').value.trim()||null});
+   if(r.error){alert('Не удалось добавить услугу: '+r.error.message);return}
+   await openAdminBusinessEditor(id);
+  };
+  $('#uploadAdminPhoto').onclick=async()=>{
+   const file=$('#adminPhotoFile').files[0];if(!file){$('#adminPhotoStatus').textContent='Выберите файл.';return}
+   if(file.size>8*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type)){ $('#adminPhotoStatus').textContent='Допустимы JPG, PNG или WEBP до 8 МБ.';return}
+   const {data:{user}}=await supabaseClient.auth.getUser();
+   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+   const path=id+'/'+Date.now()+'_'+safeName;
+   $('#adminPhotoStatus').textContent='Загружаем…';
+   const bucket=supabaseClient.storage.from('business-photos');
+   const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
+   if(up.error){$('#adminPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;return}
+   const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id});
+   if(ins.error){$('#adminPhotoStatus').textContent='Файл загружен, но запись фото не создана: '+ins.error.message;return}
+   $('#adminPhotoStatus').textContent='Фото загружено и отправлено на проверку.';
+  };
+ }
+}
+
 async function loadAdminPhotos(){
  adminMessage('Загружаем фотографии на проверку…');
  const {data:photos,error}=await supabaseClient.from('business_photos')
@@ -325,6 +421,7 @@ function openOwnerBusinessEditor(id,items){
  };
 }
 function setupAdminPanel(){
+ $('#loadDirectory').onclick=loadAdminDirectory;
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
  $('#loadAdmins').onclick=loadAdminManagement;$('#loadJournal').onclick=loadAdminJournal;
 }
