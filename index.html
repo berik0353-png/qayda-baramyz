@@ -216,7 +216,7 @@ async function loadAdminCategories(){
  if(error){adminMessage('Не удалось загрузить категории: '+safeText(error.message));return}
  const parents=(data||[]).filter(x=>!x.parent_id);
  const parentOptions='<option value="">Главная категория</option>'+parents.map(x=>'<option value="'+x.id+'">'+safeText(x.name_ru)+'</option>').join('');
- const html='<div style="display:grid;gap:10px"><h3 style="margin:0">Добавить категорию или подкатегорию</h3><input id="newCatRu" placeholder="Название на русском" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatKk" placeholder="Название на казахском (необязательно)" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatSlug" placeholder="slug, например cafes" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><label for="newCatParent" class="meta">Родительская категория</label><select id="newCatParent" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">'+parentOptions+'</select><button class="chip active" id="addCategory">Добавить</button><h3>Существующие категории ('+data.length+')</h3>'+data.map(x=>{const parent=parents.find(p=>p.id===x.parent_id);return '<div class="card"><b>'+(x.parent_id?'↳ ':'')+safeText(x.name_ru)+'</b><p class="meta">'+safeText(x.slug)+(parent?' · Родитель: '+safeText(parent.name_ru):' · Главная категория')+'</p><button class="chip" data-delcat="'+x.id+'">Удалить</button></div>'}).join('')+'</div>';
+ const html='<div style="display:grid;gap:10px"><h3 style="margin:0">Добавить категорию или подкатегорию</h3><input id="newCatRu" placeholder="Название на русском" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatKk" placeholder="Название на казахском (необязательно)" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatSlug" placeholder="slug, например cafes" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><label for="newCatParent" class="meta">Родительская категория</label><select id="newCatParent" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">'+parentOptions+'</select><button class="chip active" id="addCategory">Добавить</button><h3>Существующие категории ('+data.length+')</h3>'+data.map(x=>{const parent=parents.find(p=>p.id===x.parent_id);return '<div class="card"><b>'+(x.parent_id?'↳ ':'')+safeText(x.name_ru)+'</b><p class="meta">'+safeText(x.slug)+(parent?' · Родитель: '+safeText(parent.name_ru):' · Главная категория')+'</p><button class="chip" data-editcat="'+x.id+'">Изменить</button> <button class="chip" data-delcat="'+x.id+'">Удалить</button></div>'}).join('')+'</div>';
  adminMessage(html);
  $('#addCategory').onclick=async()=>{
   const name_ru=$('#newCatRu').value.trim(),name_kk=$('#newCatKk').value.trim()||null,slug=$('#newCatSlug').value.trim(),parent_id=$('#newCatParent').value||null;
@@ -227,6 +227,18 @@ async function loadAdminCategories(){
   if(reloadError){adminMessage('Категория добавлена, но список не обновлён: '+safeText(reloadError.message));return}
   categories=cr||[];renderCategories();await loadAdminCategories();
  };
+ document.querySelectorAll('[data-editcat]').forEach(b=>b.onclick=async()=>{
+  const item=data.find(x=>x.id===b.dataset.editcat);if(!item)return;
+  const name_ru=prompt('Название категории на русском',item.name_ru||'');if(name_ru===null)return;
+  const name_kk=prompt('Название категории на казахском',item.name_kk||'');if(name_kk===null)return;
+  const slug=prompt('Системный slug',item.slug||'');if(slug===null)return;
+  if(!name_ru.trim()||!slug.trim()){alert('Название и slug не могут быть пустыми.');return}
+  const {error}=await supabaseClient.from('categories').update({name_ru:name_ru.trim(),name_kk:name_kk.trim()||null,slug:slug.trim()}).eq('id',item.id);
+  if(error){alert('Не удалось изменить категорию: '+error.message);return}
+  const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,parent_id').order('name_ru');
+  if(reloadError){adminMessage('Категория изменена, но список не обновлён: '+safeText(reloadError.message));return}
+  categories=cr||[];renderCategories();await loadAdminCategories();
+ });
  document.querySelectorAll('[data-delcat]').forEach(b=>b.onclick=async()=>{
   if(!confirm('Удалить категорию? Если к ней привязаны организации или подкатегории, база может запретить удаление.'))return;
   const {error}=await supabaseClient.from('categories').delete().eq('id',b.dataset.delcat);
@@ -478,7 +490,7 @@ async function loadAdminTerms(){
  const {data,error}=await supabaseClient.from('terms_documents').select('id,version,title,body,is_current,published_at,created_at').order('created_at',{ascending:false});
  if(error){adminMessage('Ошибка загрузки документов: '+safeText(error.message));return}
  const docs=data||[];
- const rows=docs.map(d=>'<article class="card" style="margin:9px 0"><b>'+safeText(d.title)+'</b><p class="meta">Версия '+safeText(d.version)+' · '+(d.is_current?'ДЕЙСТВУЕТ':'Черновик / архив')+' · '+(d.published_at?new Date(d.published_at).toLocaleString('ru-RU'):'не опубликована')+'</p><button class="chip" data-edit-terms="'+d.id+'">Редактировать</button> '+(!d.is_current?'<button class="chip active" data-publish-terms="'+d.id+'">Опубликовать</button>':'')+'</article>').join('');
+ const rows=docs.map(d=>'<article class="card" style="margin:9px 0"><b>'+safeText(d.title)+'</b><p class="meta">Версия '+safeText(d.version)+' · '+(d.is_current?'ДЕЙСТВУЕТ':'Черновик / архив')+' · '+(d.published_at?new Date(d.published_at).toLocaleString('ru-RU'):'не опубликована')+'</p>(d.published_at?'<span class="meta">Опубликованная версия — только для чтения</span>':'<button class="chip" data-edit-terms="'+d.id+'">Редактировать черновик</button>')+' '+(!d.is_current&&!d.published_at?'<button class="chip active" data-publish-terms="'+d.id+'">Опубликовать</button>':'')+'</article>').join('');
  adminMessage('<h3>Управление офертой</h3><p class="meta">Публикуйте только после заполнения реквизитов оператора и юридической проверки. Новая публикация заменит текущую версию.</p><button class="chip active" id="newTermsDraft">Создать черновик</button><div style="margin-top:12px">'+(rows||'<p>Документов пока нет.</p>')+'</div>');
  $('#newTermsDraft').onclick=async()=>{
   const version=prompt('Номер версии, например 1.1');if(!version||!version.trim())return;
