@@ -3396,14 +3396,14 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    const description=qaydaPrompt('Описание услуги или товара',item.description||'');if(description===null)return;
    if(!name.trim()){qaydaAlert('Название не может быть пустым.');return}
    if(price.trim()!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){qaydaAlert('Укажите корректную цену.');return}
-   const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',item.id);
-   if(r.error){qaydaAlert('Не удалось изменить услугу: '+r.error.message);return}
+   const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',item.id).select('id').maybeSingle();
+   if(r.error||!r.data){qaydaAlert('Не удалось изменить услугу: '+(r.error?.message||'Услуга не найдена или уже удалена.'));return}
    await openAdminBusinessEditor(id,ownerId,returnTo);
   });
   document.querySelectorAll('[data-del-service]').forEach(btn=>btn.onclick=async()=>{
    if(!qaydaConfirm('Удалить эту услугу?'))return;
-   const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.delService);
-   if(r.error){qaydaAlert('Ошибка удаления: '+r.error.message);return}
+   const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.delService).select('id').maybeSingle();
+   if(r.error||!r.data){qaydaAlert('Ошибка удаления: '+(r.error?.message||'Услуга уже удалена или недоступна.'));return}
    await openAdminBusinessEditor(id,ownerId,returnTo);
   });
   $('#addAdminService').onclick=async()=>{
