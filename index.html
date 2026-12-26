@@ -596,7 +596,8 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
  $('#saveAdminBusiness').onclick=async()=>{
   const name=$('#admBizName').value.trim(),address=$('#admBizAddress').value.trim(),category_id=$('#admBizCategory').value||null;
   if(!name||!address){$('#admSaveStatus').textContent='Название и адрес обязательны.';return}
-  const {data:{user}}=await supabaseClient.auth.getUser();
+  const authResult=await supabaseClient.auth.getUser();
+  if(authResult.error||!authResult.data?.user){$('#admSaveStatus').textContent='Сессия администратора истекла. Войдите снова.';return}
   const nextStatus=$('#admBizStatus').value;
   const statusChanged=!!b&&b.status!==nextStatus;
   let decisionReason=null;
@@ -622,7 +623,17 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
   }
   const branchPatch={business_id:businessId,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:$('#admBizPhone').value.trim()||null};
   const brResult=branch?await supabaseClient.from('branches').update(branchPatch).eq('id',branch.id):await supabaseClient.from('branches').insert(branchPatch);
-  if(brResult.error){$('#admSaveStatus').textContent='Карточка сохранена, но адрес не сохранён: '+brResult.error.message;$('#saveAdminBusiness').disabled=false;return}
+  if(brResult.error){
+   if(!id){
+    const rollback=await supabaseClient.from('businesses').delete().eq('id',businessId);
+    $('#admSaveStatus').textContent=rollback.error
+     ?'Не удалось сохранить адрес и автоматически отменить создание карточки. Сообщите главному администратору ID: '+businessId
+     :'Адрес не сохранился, поэтому создание новой карточки отменено. Причина: '+brResult.error.message;
+   }else{
+    $('#admSaveStatus').textContent='Карточка обновлена, но адрес не сохранился. Проверьте филиал и повторите сохранение: '+brResult.error.message;
+   }
+   $('#saveAdminBusiness').disabled=false;return
+  }
   $('#admSaveStatus').textContent='Карточка и адрес сохранены.';
   await openAdminBusinessEditor(businessId,ownerId,returnTo);
   $('#saveAdminBusiness').disabled=false;
