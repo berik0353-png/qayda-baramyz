@@ -3318,15 +3318,16 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    businessId=r.data.id;
   }
   const branchPatch={business_id:businessId,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:$('#admBizPhone').value.trim()||null};
-  const brResult=branch?await supabaseClient.from('branches').update(branchPatch).eq('id',branch.id):await supabaseClient.from('branches').insert(branchPatch);
-  if(brResult.error){
+  const brResult=branch?await supabaseClient.from('branches').update(branchPatch).eq('id',branch.id).select('id').maybeSingle():await supabaseClient.from('branches').insert(branchPatch).select('id').maybeSingle();
+  if(brResult.error||!brResult.data){
+   const branchError=brResult.error?.message||'Филиал не найден или больше не доступен для изменения.';
    if(!id){
     const rollback=await supabaseClient.from('businesses').delete().eq('id',businessId);
     $('#admSaveStatus').textContent=rollback.error
      ?'Не удалось сохранить адрес и автоматически отменить создание карточки. Сообщите главному администратору ID: '+businessId
-     :'Адрес не сохранился, поэтому создание новой карточки отменено. Причина: '+brResult.error.message;
+      :'Адрес не сохранился, поэтому создание новой карточки отменено. Причина: '+branchError;
    }else{
-    $('#admSaveStatus').textContent='Карточка обновлена, но адрес не сохранился. Проверьте филиал и повторите сохранение: '+brResult.error.message;
+    $('#admSaveStatus').textContent='Карточка обновлена, но адрес не сохранился. Проверьте филиал и повторите сохранение: '+branchError;
    }
    $('#saveAdminBusiness').disabled=false;return
   }
@@ -3378,14 +3379,14 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    const address=qaydaPrompt('Адрес филиала',x.address||'');if(address===null)return;
    const phone=qaydaPrompt('Телефон филиала',x.phone||'');if(phone===null)return;
    if(!address.trim()){qaydaAlert('Адрес не может быть пустым.');return}
-   const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id);
-   if(r.error){qaydaAlert('Не удалось изменить филиал: '+r.error.message);return}
+   const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id).select('id').maybeSingle();
+   if(r.error||!r.data){qaydaAlert('Не удалось изменить филиал: '+(r.error?.message||'Филиал не найден или уже удалён.'));return}
    await openAdminBusinessEditor(id,ownerId,returnTo);
   });
   document.querySelectorAll('[data-delete-extra-branch]').forEach(btn=>btn.onclick=async()=>{
    if(!qaydaConfirm('Удалить этот дополнительный филиал?'))return;
-   const r=await supabaseClient.from('branches').delete().eq('id',btn.dataset.deleteExtraBranch);
-   if(r.error){qaydaAlert('Не удалось удалить филиал: '+r.error.message);return}
+   const r=await supabaseClient.from('branches').delete().eq('id',btn.dataset.deleteExtraBranch).select('id').maybeSingle();
+   if(r.error||!r.data){qaydaAlert('Не удалось удалить филиал: '+(r.error?.message||'Филиал уже удалён или недоступен.'));return}
    await openAdminBusinessEditor(id,ownerId,returnTo);
   });
   document.querySelectorAll('[data-edit-service]').forEach(btn=>btn.onclick=async()=>{
