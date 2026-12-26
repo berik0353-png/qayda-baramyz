@@ -498,10 +498,8 @@ async function loadAdminTerms(){
   const d=docs.find(x=>x.id===btn.dataset.publishTerms);if(!d)return;
   if(d.body.includes('НЕ ПУБЛИКОВАТЬ')||d.body.includes('[указать')){alert('Документ содержит незаполненные поля. Сначала отредактируйте его.');return}
   if(!confirm('Опубликовать версию '+d.version+'? Текущая версия перестанет действовать.'))return;
-  const off=await supabaseClient.from('terms_documents').update({is_current:false}).eq('is_current',true);
-  if(off.error){alert('Не удалось снять текущую версию: '+off.error.message);return}
-  const on=await supabaseClient.from('terms_documents').update({is_current:true,published_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',d.id);
-  if(on.error){alert('Не удалось опубликовать: '+on.error.message);return}
+  const published=await supabaseClient.rpc('publish_terms_document',{p_document_id:d.id});
+  if(published.error){alert('Не удалось опубликовать: '+published.error.message);return}
   alert('Новая версия оферты опубликована.');await loadAdminTerms();
  });
 }
