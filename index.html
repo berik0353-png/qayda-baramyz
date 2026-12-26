@@ -186,6 +186,31 @@ Object.assign(QAYDA_TRANSLATIONS,{
 "Обычный администратор: заявки, организации, категории, фотографии и статистика. Доступ к профилям предпринимателей, администраторам, журналу и оферте закрыт.":["Қарапайым әкімші: өтінімдер, ұйымдар, санаттар, фотосуреттер және статистика. Кәсіпкерлер профильдеріне, әкімшілерге, журналға және офертаға қол жеткізу жабық.","Administrator: applications, organizations, categories, photos and statistics. Access to entrepreneur profiles, administrator management, the activity log and the public offer is restricted."],
 "Главный администратор — защищённая учётная запись. Изменение его прав недоступно.":["Бас әкімші — қорғалған аккаунт. Оның құқықтарын өзгертуге болмайды.","The super administrator is a protected account. Its privileges cannot be changed."]
 });
+Object.assign(QAYDA_TRANSLATIONS,{
+"Все статусы":["Барлық мәртебелер","All statuses"],
+"Одобренные":["Мақұлданған","Approved"],
+"Скрытые / отклонённые":["Жасырылған / қабылданбаған","Hidden / rejected"],
+"Поиск по организации или ID фото":["Ұйым немесе фото ID бойынша іздеу","Search by organization or photo ID"],
+"Загружено:":["Жүктелді:","Loaded:"],
+"Найдено:":["Табылды:","Found:"],
+"Загрузить ещё":["Тағы жүктеу","Load more"],
+"Фотографий пока нет.":["Әзірге фотосуреттер жоқ.","There are no photos yet."],
+"По выбранным условиям фотографии не найдены.":["Таңдалған шарттар бойынша фотосуреттер табылмады.","No photos match these filters."],
+"Не удалось загрузить фотографии:":["Фотосуреттерді жүктеу мүмкін болмады:","Could not load photos:"],
+"Не удалось получить названия организаций:":["Ұйым атауларын алу мүмкін болмады:","Could not load organization names:"],
+"Сначала загрузите праздничный логотип.":["Алдымен мерекелік логотипті жүктеңіз.","Upload a festive logo first."],
+"Максимальный размер файла — 5 МБ.":["Файлдың ең үлкен өлшемі — 5 МБ.","Maximum file size is 5 MB."],
+"Настройки сохранены. Праздничный логотип будет показываться в заданный период.":["Параметрлер сақталды. Мерекелік логотип белгіленген кезеңде көрсетіледі.","Settings saved. The festive logo will appear during the selected period."],
+"Не удалось подтвердить аккаунт администратора.":["Әкімші аккаунтын растау мүмкін болмады.","Could not verify the administrator account."],
+"Недостаточно прав для просмотра статистики.":["Статистиканы көруге құқық жеткіліксіз.","Insufficient permissions to view statistics."],
+"Активные организации":["Белсенді ұйымдар","Active organizations"],
+"Ожидают проверки":["Тексеруді күтуде","Pending review"],
+"Требуют исправлений":["Түзетуді қажет етеді","Needs changes"],
+"Отклонены":["Қабылданбаған","Rejected"],
+"В архиве":["Мұрағатта","Archived"],
+"Категории":["Санаттар","Categories"],
+"Фотографии":["Фотосуреттер","Photos"]
+});
 let qaydaLanguage='kk';const qaydaOriginalText=new WeakMap(),qaydaOriginalAttrs=new WeakMap();
 function qaydaTranslateText(source,lang){if(!source||lang==='ru'||!/[А-Яа-яЁёҚқҒғҮүҰұӨөӘәІі]/.test(source))return source;const exact=QAYDA_TRANSLATIONS[source];if(exact)return exact[lang==='kk'?0:1]||source;let out=source;for(const key of Object.keys(QAYDA_TRANSLATIONS).sort((a,b)=>b.length-a.length)){if(out.includes(key)){const val=QAYDA_TRANSLATIONS[key][lang==='kk'?0:1];if(val&&val!==key)out=out.split(key).join(val)}}return out}
 function qaydaTranslateNode(node){if(node.nodeType===Node.TEXT_NODE){if(!qaydaOriginalText.has(node))qaydaOriginalText.set(node,node.nodeValue);const v=qaydaTranslateText(qaydaOriginalText.get(node),qaydaLanguage);if(node.nodeValue!==v)node.nodeValue=v}else if(node.nodeType===Node.ELEMENT_NODE){for(const a of ['placeholder','aria-label','title'])if(node.hasAttribute(a)){let saved=qaydaOriginalAttrs.get(node);if(!saved){saved={};qaydaOriginalAttrs.set(node,saved)}if(saved[a]===undefined)saved[a]=node.getAttribute(a);const v=qaydaTranslateText(saved[a],qaydaLanguage);if(node.getAttribute(a)!==v)node.setAttribute(a,v)}for(const child of node.childNodes)qaydaTranslateNode(child)}}
