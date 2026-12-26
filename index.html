@@ -3064,6 +3064,9 @@ Object.assign(QAYDA_TRANSLATIONS,{
 });
 function setAdminNav(activeId){const nav=document.querySelector('#adminArea .admin-nav');if(!nav)return;nav.querySelectorAll('button').forEach(button=>{const active=button.id===activeId;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'page':'false');button.setAttribute('aria-controls','adminContent');if(active){const navRect=nav.getBoundingClientRect(),buttonRect=button.getBoundingClientRect();if(buttonRect.left<navRect.left)nav.scrollLeft-=navRect.left-buttonRect.left;else if(buttonRect.right>navRect.right)nav.scrollLeft+=buttonRect.right-navRect.right;}})}
 function adminMessage(t){$('#adminContent').innerHTML=t}
+function runAdminSection(loader,label){
+ return async()=>{try{await loader()}catch(e){adminMessage('Не удалось открыть раздел «'+safeText(label)+'»: '+safeText(e?.message||'неизвестная ошибка. Повторите попытку.'))}};
+}
 function safeText(v){return esc(v==null?'':v)}
 function qaydaStatusLabel(status){
  const labels={pending:'Ожидает проверки',active:'Активна',needs_changes:'Требует исправлений',rejected:'Отклонена',archived:'В архиве'};
@@ -3707,11 +3710,11 @@ async function loadAdminOverview(){
  if(failed){adminMessage('Не удалось загрузить сводку: '+safeText(failed.error.message));return}
  const n=i=>queries[i].count||0;
  adminMessage('<div style="display:grid;gap:12px"><div><h3 style="margin:0 0 5px">Рабочий стол обычного администратора</h3><p class="meta" style="margin:0">Сводка по каталогу Шымкента. Здесь доступны только рабочие инструменты обычного администратора.</p></div><div class="cards"><article class="card"><b>Ожидают проверки</b><h2>'+n(0)+'</h2></article><article class="card"><b>Требуют исправлений</b><h2>'+n(1)+'</h2></article><article class="card"><b>Активные организации</b><h2>'+n(2)+'</h2></article><article class="card"><b>В архиве</b><h2>'+n(3)+'</h2></article><article class="card"><b>Фото ожидают проверки</b><h2>'+n(4)+'</h2></article><article class="card"><b>Всего организаций</b><h2>'+n(5)+'</h2></article></div><h3 style="margin:4px 0 0">Быстрый переход</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" id="overviewPending">Заявки на проверку</button><button class="chip" id="overviewDirectory">Все организации</button><button class="chip" id="overviewPhotos">Проверка фотографий</button><button class="chip" id="overviewCategories">Категории</button><button class="chip" id="overviewStats">Статистика</button></div><p class="meta">Обычный администратор может проверять заявки, вести карточки организаций, адреса, графики, услуги и фотографии. Управление администраторами, личными и банковскими данными предпринимателей, журналом и офертой остаётся только у главного администратора.</p></div>');
- $('#overviewPending').onclick=loadPending;
- $('#overviewDirectory').onclick=loadAdminDirectory;
- $('#overviewPhotos').onclick=loadAdminPhotos;
- $('#overviewCategories').onclick=loadAdminCategories;
- $('#overviewStats').onclick=loadAdminStats;
+ $('#overviewPending').onclick=runAdminSection(loadPending,'заявки');
+ $('#overviewDirectory').onclick=runAdminSection(loadAdminDirectory,'организации');
+ $('#overviewPhotos').onclick=runAdminSection(loadAdminPhotos,'фотографии');
+ $('#overviewCategories').onclick=runAdminSection(loadAdminCategories,'категории');
+ $('#overviewStats').onclick=runAdminSection(loadAdminStats,'статистика');
 }
 async function loadAdminStats(){
  setAdminNav('loadStats');
@@ -4140,23 +4143,26 @@ async function openOwnerBusinessEditor(id,items){
 function setupAdminPanel(){
  setAdminNav('loadPending');
  $('#saveAdminPassword').onclick=async()=>{
-  const password=$('#adminNewPassword').value,confirmPassword=$('#adminNewPasswordConfirm').value;
+  const password=$('#adminNewPassword').value,confirmPassword=$('#adminNewPasswordConfirm').value,button=$('#saveAdminPassword');
   if(password.length<8){$('#adminPasswordStatus').textContent='Пароль должен содержать не менее 8 символов.';return}
   if(password!==confirmPassword){$('#adminPasswordStatus').textContent='Пароли не совпадают.';return}
-  $('#saveAdminPassword').disabled=true;$('#adminPasswordStatus').textContent='Сохраняем новый пароль…';
-  const {error}=await supabaseClient.auth.updateUser({password});
-  if(error){$('#adminPasswordStatus').textContent='Не удалось изменить пароль: '+error.message;$('#saveAdminPassword').disabled=false;return}
-  $('#adminNewPassword').value='';$('#adminNewPasswordConfirm').value='';
-  $('#adminPasswordStatus').textContent='Пароль успешно установлен. Никто другой не может его просмотреть.';
-  $('#saveAdminPassword').disabled=false;
+  button.disabled=true;$('#adminPasswordStatus').textContent='Сохраняем новый пароль…';
+  try{
+   const {error}=await supabaseClient.auth.updateUser({password});
+   if(error){$('#adminPasswordStatus').textContent='Не удалось изменить пароль: '+error.message;return}
+   $('#adminNewPassword').value='';$('#adminNewPasswordConfirm').value='';
+   $('#adminPasswordStatus').textContent='Пароль успешно установлен. Никто другой не может его просмотреть.';
+  }catch(e){
+   $('#adminPasswordStatus').textContent='Неожиданная ошибка смены пароля: '+(e?.message||'попробуйте ещё раз.');
+  }finally{button.disabled=false}
  };
- $('#loadAdminOverview').onclick=loadAdminOverview;
- $('#loadEntrepreneurs').onclick=loadEntrepreneurProfiles;
- $('#loadDirectory').onclick=loadAdminDirectory;
- $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
- $('#loadAdmins').onclick=loadAdminManagement;$('#loadJournal').onclick=loadAdminJournal;
- $('#loadTerms').onclick=loadAdminTerms;
- $('#loadBranding').onclick=loadFestiveBranding;
+ $('#loadAdminOverview').onclick=runAdminSection(loadAdminOverview,'обзор');
+ $('#loadEntrepreneurs').onclick=runAdminSection(loadEntrepreneurProfiles,'предприниматели');
+ $('#loadDirectory').onclick=runAdminSection(loadAdminDirectory,'организации');
+ $('#loadPending').onclick=runAdminSection(loadPending,'заявки');$('#loadCategories').onclick=runAdminSection(loadAdminCategories,'категории');$('#loadStats').onclick=runAdminSection(loadAdminStats,'статистика');$('#loadPhotos').onclick=runAdminSection(loadAdminPhotos,'фотографии');
+ $('#loadAdmins').onclick=runAdminSection(loadAdminManagement,'администраторы');$('#loadJournal').onclick=runAdminSection(loadAdminJournal,'журнал');
+ $('#loadTerms').onclick=runAdminSection(loadAdminTerms,'оферта');
+ $('#loadBranding').onclick=runAdminSection(loadFestiveBranding,'праздничное оформление');
 }
 
 async function addBusiness(ev){
