@@ -57,7 +57,17 @@ begin
       return new;
     end if;
   elsif tg_table_name = 'admins' then
-    if old.role is distinct from new.role or old.is_active is distinct from new.is_active then
+    if tg_op = 'INSERT' then
+      v_action := 'Назначен администратор';
+      v_entity := 'admin';
+      v_id := new.user_id::text;
+      v_details := jsonb_build_object('new_role', new.role, 'new_active', new.is_active);
+    elsif tg_op = 'DELETE' then
+      v_action := 'Сняты полномочия администратора';
+      v_entity := 'admin';
+      v_id := old.user_id::text;
+      v_details := jsonb_build_object('old_role', old.role, 'old_active', old.is_active);
+    elsif old.role is distinct from new.role or old.is_active is distinct from new.is_active then
       v_action := 'Изменены права администратора';
       v_entity := 'admin';
       v_id := new.user_id::text;
@@ -72,10 +82,10 @@ begin
 
   insert into public.admin_action_logs(actor_user_id, action, entity_type, entity_id, details)
   values (v_actor, v_action, v_entity, v_id, v_details);
+  if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
 $$;
-
 drop trigger if exists qayda_log_business_status on public.businesses;
 create trigger qayda_log_business_status
 after update on public.businesses
@@ -88,5 +98,5 @@ for each row execute function public.qayda_log_admin_action();
 
 drop trigger if exists qayda_log_admin_access_changes on public.admins;
 create trigger qayda_log_admin_access_changes
-after update on public.admins
+after insert or update or delete on public.admins
 for each row execute function public.qayda_log_admin_action();
