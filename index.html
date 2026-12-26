@@ -3076,11 +3076,17 @@ function qaydaDateLocale(){return qaydaLanguage==='kk'?'kk-KZ':qaydaLanguage==='
 async function loadPending(){
  setAdminNav('loadPending');
  adminMessage('Загружаем заявки…');
- const {data,error}=await supabaseClient.from('businesses')
-  .select('id,name,description,phone,category_id,status,created_at,reviewed_at,correction_reason,rejection_reason,branches(city,address,phone)')
-  .in('status',['pending','needs_changes','rejected']).order('created_at',{ascending:false});
- if(error){adminMessage('Не удалось загрузить заявки: '+safeText(error.message));return}
- if(!data?.length){adminMessage('Заявок на проверку нет.');return}
+ const data=[],pageSize=500;
+ for(let offset=0;;offset+=pageSize){
+  const page=await supabaseClient.from('businesses')
+   .select('id,name,description,phone,category_id,status,created_at,reviewed_at,correction_reason,rejection_reason,branches(city,address,phone)')
+   .in('status',['pending','needs_changes','rejected']).order('created_at',{ascending:false}).order('id',{ascending:true})
+   .range(offset,offset+pageSize-1);
+  if(page.error){adminMessage('Не удалось загрузить заявки: '+safeText(page.error.message));return}
+  data.push(...(page.data||[]));
+  if(!page.data||page.data.length<pageSize)break;
+ }
+ if(!data.length){adminMessage('Заявок на проверку нет.');return}
  const rows=data.map(b=>{
   const br=(b.branches||[])[0];const cat=categories.find(x=>x.id===b.category_id);
   const labels={pending:'Ожидает проверки',needs_changes:'Нужны исправления',rejected:'Отклонена'};
