@@ -528,13 +528,17 @@ async function loadAdminPhotos(){
  });
 }
 async function moderatePhoto(id,status,expectedStatus='pending'){
- const label=status==='approved'?'одобрить':'скрыть';
+ const label=status==='approved'?'одобрить':status==='pending'?'вернуть на проверку':'скрыть';
  if(!qaydaConfirm('Вы действительно хотите '+label+' эту фотографию?'))return;
  const rejection_reason=status==='rejected'?qaydaPrompt('Укажите причину отклонения или скрытия фотографии:'):null;
  if(status==='rejected'&&(!rejection_reason||!rejection_reason.trim()))return;
  const {data:{user}}=await supabaseClient.auth.getUser();
- const {error}=await supabaseClient.from('business_photos').update({status,reviewed_by:user?.id||null,reviewed_at:new Date().toISOString(),rejection_reason:status==='rejected'?rejection_reason.trim():null,is_primary:status==='rejected'?false:undefined}).eq('id',id).eq('status',expectedStatus);
+ const reviewed=status==='pending'?{reviewed_by:null,reviewed_at:null}:{reviewed_by:user?.id||null,reviewed_at:new Date().toISOString()};
+ const patch={status,...reviewed,rejection_reason:status==='rejected'?rejection_reason.trim():null};
+ if(status==='rejected')patch.is_primary=false;
+ const {data,error}=await supabaseClient.from('business_photos').update(patch).eq('id',id).eq('status',expectedStatus).select('id').maybeSingle();
  if(error){qaydaAlert('Не удалось изменить статус фотографии: '+error.message);return}
+ if(!data){qaydaAlert('Статус фотографии уже изменился. Обновляю список.');await loadAdminPhotos();return}
  await loadAdminPhotos();
 }
 async function loadAdminRatingReports(){
@@ -569,8 +573,9 @@ async function resolveRatingReport(reportId,action){
   if(error){qaydaAlert('Не удалось исключить оценку: '+error.message);return}
  }else{
   if(!qaydaConfirm('Отклонить жалобу и оставить оценку в рейтинге?'))return;
-  const {error}=await supabaseClient.from('rating_reports').update({status:'dismissed'}).eq('id',reportId);
+  const {data,error}=await supabaseClient.from('rating_reports').update({status:'dismissed'}).eq('id',reportId).eq('status','pending').select('id').maybeSingle();
   if(error){qaydaAlert('Не удалось закрыть жалобу: '+error.message);return}
+  if(!data){qaydaAlert('Жалоба уже была обработана. Обновляю список.');await loadAdminRatingReports();return}
  }
  await loadAdminRatingReports();
 }
