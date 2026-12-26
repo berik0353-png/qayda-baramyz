@@ -292,6 +292,7 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
  '<label>Статус</label><select id="admBizStatus" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+['pending','active','needs_changes','rejected','archived'].map(s=>'<option value="'+s+'" '+((b?.status||'pending')===s?'selected':'')+'>'+s+'</option>').join('')+'</select>'+
  '<label>Акция / специальное предложение</label><textarea id="admBizPromotion" maxlength="500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b?.promotion_text||'')+'</textarea>'+
  '<button class="chip active" id="saveAdminBusiness">Сохранить карточку</button><p id="admSaveStatus" class="meta"></p></div>'+
+ (b?'<div class="card" style="margin-top:12px"><h3>Филиалы и дополнительные адреса</h3><div id="adminExtraBranches">'+((b.branches||[]).slice(1).map(x=>'<div class="notice" style="margin:6px 0"><b>'+safeText(x.city||'Шымкент')+'</b> · '+safeText(x.address||'Адрес не указан')+' · '+safeText(x.phone||'Телефон не указан')+' <button class="chip" data-edit-extra-branch="'+x.id+'">Изменить</button> <button class="chip" data-delete-extra-branch="'+x.id+'">Удалить</button></div>').join('')||'<p class="meta">Дополнительных филиалов пока нет.</p>')+'</div><input id="newBranchAddress" maxlength="250" placeholder="Адрес нового филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newBranchPhone" placeholder="Телефон филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><button class="chip active" id="addAdminBranch">Добавить филиал</button></div>':'')+
  (b?'<div class="card" style="margin-top:12px"><h3>Услуги и товары</h3><div id="adminServices">'+(services.map(s=>'<div class="notice" style="margin:6px 0"><b>'+safeText(s.name)+'</b> · '+safeText(s.price??'Цена не указана')+'<p class="meta">'+safeText(s.description||'')+'</p><button class="chip" data-del-service="'+s.id+'">Удалить</button></div>').join('')||'<p class="meta">Услуг пока нет.</p>')+'</div><input id="newServiceName" placeholder="Название услуги / товара" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newServicePrice" type="number" min="0" step="0.01" placeholder="Цена" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><textarea id="newServiceDescription" placeholder="Описание" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"></textarea><button class="chip active" id="addAdminService">Добавить услугу</button></div>'+
  '<div class="card" style="margin-top:12px"><h3>Фотографии</h3><input id="adminPhotoFile" type="file" accept="image/jpeg,image/png,image/webp"><button class="chip active" id="uploadAdminPhoto">Загрузить фото на проверку</button><p id="adminPhotoStatus" class="meta"></p></div>':'<p class="meta">Сначала сохраните организацию, чтобы добавить услуги и фотографии.</p>');
  adminMessage(html);
@@ -319,6 +320,28 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
   $('#saveAdminBusiness').disabled=false;
  };
  if(b){
+  $('#addAdminBranch').onclick=async()=>{
+   const address=$('#newBranchAddress').value.trim(),phone=$('#newBranchPhone').value.trim();
+   if(!address){alert('Укажите адрес филиала.');return}
+   const r=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null});
+   if(r.error){alert('Не удалось добавить филиал: '+r.error.message);return}
+   await openAdminBusinessEditor(id,ownerId,returnTo);
+  };
+  document.querySelectorAll('[data-edit-extra-branch]').forEach(btn=>btn.onclick=async()=>{
+   const x=(b.branches||[]).find(v=>v.id===btn.dataset.editExtraBranch);if(!x)return;
+   const address=prompt('Адрес филиала',x.address||'');if(address===null)return;
+   const phone=prompt('Телефон филиала',x.phone||'');if(phone===null)return;
+   if(!address.trim()){alert('Адрес не может быть пустым.');return}
+   const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id);
+   if(r.error){alert('Не удалось изменить филиал: '+r.error.message);return}
+   await openAdminBusinessEditor(id,ownerId,returnTo);
+  });
+  document.querySelectorAll('[data-delete-extra-branch]').forEach(btn=>btn.onclick=async()=>{
+   if(!confirm('Удалить этот дополнительный филиал?'))return;
+   const r=await supabaseClient.from('branches').delete().eq('id',btn.dataset.deleteExtraBranch);
+   if(r.error){alert('Не удалось удалить филиал: '+r.error.message);return}
+   await openAdminBusinessEditor(id,ownerId,returnTo);
+  });
   document.querySelectorAll('[data-del-service]').forEach(btn=>btn.onclick=async()=>{
    if(!confirm('Удалить эту услугу?'))return;
    const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.delService);
