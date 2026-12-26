@@ -3097,16 +3097,20 @@ async function reviewBusiness(id,status,expectedStatus){
   if(!reason||!reason.trim()){qaydaAlert('Укажите причину, чтобы предприниматель понимал решение.');return}
   reason=reason.trim();
  }
- const {data:{user},error:userError}=await supabaseClient.auth.getUser();
- if(userError||!user){qaydaAlert('Не удалось подтвердить аккаунт администратора.');return}
- const patch={status,reviewed_by:user.id,reviewed_at:new Date().toISOString(),correction_reason:status==='needs_changes'?reason:null,rejection_reason:status==='rejected'?reason:null};
- let updateQuery=supabaseClient.from('businesses').update(patch).eq('id',id);
- if(expectedStatus)updateQuery=updateQuery.eq('status',expectedStatus);
- else updateQuery=updateQuery.in('status',['pending','needs_changes','rejected']);
- const {data,error}=await updateQuery.select('id').maybeSingle();
- if(error){qaydaAlert('Не удалось сохранить решение: '+error.message);return}
- if(!data){qaydaAlert('Заявка уже была обработана другим администратором или её статус изменился. Обновляю список.')}
- await loadPending();
+ try{
+  const auth=await supabaseClient.auth.getUser(),user=auth.data?.user;
+  if(auth.error||!user){qaydaAlert('Не удалось подтвердить аккаунт администратора.');return}
+  const patch={status,reviewed_by:user.id,reviewed_at:new Date().toISOString(),correction_reason:status==='needs_changes'?reason:null,rejection_reason:status==='rejected'?reason:null};
+  let updateQuery=supabaseClient.from('businesses').update(patch).eq('id',id);
+  if(expectedStatus)updateQuery=updateQuery.eq('status',expectedStatus);
+  else updateQuery=updateQuery.in('status',['pending','needs_changes','rejected']);
+  const {data,error}=await updateQuery.select('id').maybeSingle();
+  if(error){qaydaAlert('Не удалось сохранить решение: '+error.message);return}
+  if(!data){qaydaAlert('Заявка уже была обработана другим администратором или её статус изменился. Обновляю список.')}
+  await loadPending();
+ }catch(e){
+  qaydaAlert('Неожиданная ошибка при проверке заявки: '+(e?.message||'попробуйте ещё раз.'));
+ }
 }async function loadAdminCategories(){
  setAdminNav('loadCategories');
  adminMessage('Загружаем категории…');
