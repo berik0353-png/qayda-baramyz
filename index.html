@@ -219,8 +219,15 @@ function openEntrepreneurProfile(userId,rows){
  '<label><input type="checkbox" id="epShowName" '+(p.show_contact_name?'checked':'')+'> Показывать имя публично</label><br>'+
  '<label><input type="checkbox" id="epShowPhone" '+(p.show_phone?'checked':'')+'> Показывать телефон публично</label><br>'+
  '<label><input type="checkbox" id="epShowEmail" '+(p.show_email?'checked':'')+'> Показывать почту публично</label><br><br>'+
- '<button class="chip active" id="saveEntrepreneurProfile">Сохранить профиль</button><p id="epStatus" class="meta"></p></div>');
+ '<button class="chip active" id="saveEntrepreneurProfile">Сохранить профиль</button><p id="epStatus" class="meta"></p></div><div class="card" style="margin-top:12px"><h3>Организации предпринимателя</h3><button class="chip active" id="createLinkedBusiness">+ Создать организацию для предпринимателя</button><div id="epBusinesses" class="meta">Загружаем организации…</div></div>');
  $('#backEntrepreneurs').onclick=loadEntrepreneurProfiles;
+ $('#createLinkedBusiness').onclick=()=>openAdminBusinessEditor(null,userId,()=>openEntrepreneurProfile(userId,[p]));
+ const owned=await supabaseClient.from('businesses').select('id,name,status').eq('owner_id',userId).order('created_at',{ascending:false});
+ if(owned.error){$('#epBusinesses').textContent='Не удалось загрузить организации: '+owned.error.message;}
+ else{
+  $('#epBusinesses').innerHTML=(owned.data||[]).map(x=>'<article class="notice" style="margin:7px 0"><b>'+safeText(x.name)+'</b> · '+safeText(x.status)+' <button class="chip" data-edit-owned-business="'+x.id+'">Открыть</button></article>').join('')||'<p>У предпринимателя пока нет организаций.</p>';
+  document.querySelectorAll('[data-edit-owned-business]').forEach(btn=>btn.onclick=()=>openAdminBusinessEditor(btn.dataset.editOwnedBusiness,null,()=>openEntrepreneurProfile(userId,[p])));
+ }
  $('#saveEntrepreneurProfile').onclick=async()=>{
   const patch={
    contact_name:$('#epContact').value.trim()||null,
@@ -262,7 +269,7 @@ async function loadAdminDirectory(){
  $('#newAdminBusiness').onclick=()=>openAdminBusinessEditor(null);
  document.querySelectorAll('[data-edit-business]').forEach(b=>b.onclick=()=>openAdminBusinessEditor(b.dataset.editBusiness));
 }
-async function openAdminBusinessEditor(id){
+async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
  adminMessage('Загружаем карточку…');
  let b=null,branch=null,services=[];
  if(id){
@@ -288,7 +295,7 @@ async function openAdminBusinessEditor(id){
  (b?'<div class="card" style="margin-top:12px"><h3>Услуги и товары</h3><div id="adminServices">'+(services.map(s=>'<div class="notice" style="margin:6px 0"><b>'+safeText(s.name)+'</b> · '+safeText(s.price??'Цена не указана')+'<p class="meta">'+safeText(s.description||'')+'</p><button class="chip" data-del-service="'+s.id+'">Удалить</button></div>').join('')||'<p class="meta">Услуг пока нет.</p>')+'</div><input id="newServiceName" placeholder="Название услуги / товара" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newServicePrice" type="number" min="0" step="0.01" placeholder="Цена" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><textarea id="newServiceDescription" placeholder="Описание" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"></textarea><button class="chip active" id="addAdminService">Добавить услугу</button></div>'+
  '<div class="card" style="margin-top:12px"><h3>Фотографии</h3><input id="adminPhotoFile" type="file" accept="image/jpeg,image/png,image/webp"><button class="chip active" id="uploadAdminPhoto">Загрузить фото на проверку</button><p id="adminPhotoStatus" class="meta"></p></div>':'<p class="meta">Сначала сохраните организацию, чтобы добавить услуги и фотографии.</p>');
  adminMessage(html);
- $('#backAdminDirectory').onclick=loadAdminDirectory;
+ $('#backAdminDirectory').onclick=()=>returnTo?returnTo():loadAdminDirectory();
  $('#saveAdminBusiness').onclick=async()=>{
   const name=$('#admBizName').value.trim(),address=$('#admBizAddress').value.trim(),category_id=$('#admBizCategory').value||null;
   if(!name||!address){$('#admSaveStatus').textContent='Название и адрес обязательны.';return}
@@ -300,7 +307,7 @@ async function openAdminBusinessEditor(id){
    const r=await supabaseClient.from('businesses').update(patch).eq('id',id).select('id').single();
    if(r.error){$('#admSaveStatus').textContent='Ошибка: '+r.error.message;$('#saveAdminBusiness').disabled=false;return}
   }else{
-   const r=await supabaseClient.from('businesses').insert({...patch,owner_id:null}).select('id').single();
+   const r=await supabaseClient.from('businesses').insert({...patch,owner_id:ownerId||null}).select('id').single();
    if(r.error){$('#admSaveStatus').textContent='Ошибка создания: '+r.error.message;$('#saveAdminBusiness').disabled=false;return}
    businessId=r.data.id;
   }
@@ -308,7 +315,7 @@ async function openAdminBusinessEditor(id){
   const brResult=branch?await supabaseClient.from('branches').update(branchPatch).eq('id',branch.id):await supabaseClient.from('branches').insert(branchPatch);
   if(brResult.error){$('#admSaveStatus').textContent='Карточка сохранена, но адрес не сохранён: '+brResult.error.message;$('#saveAdminBusiness').disabled=false;return}
   $('#admSaveStatus').textContent='Карточка и адрес сохранены.';
-  if(!id) await openAdminBusinessEditor(businessId); else await loadAdminDirectory();
+  if(!id) await openAdminBusinessEditor(businessId,ownerId,returnTo); else if(returnTo) await returnTo(); else await loadAdminDirectory();
   $('#saveAdminBusiness').disabled=false;
  };
  if(b){
