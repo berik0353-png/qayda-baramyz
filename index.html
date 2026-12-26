@@ -319,11 +319,11 @@ async function openEntrepreneurProfile(userId,rows){
 async function loadAdminDirectory(){
  adminMessage('Загружаем организации…');
  const {data,error}=await supabaseClient.from('businesses')
-  .select('id,name,status,owner_id,phone,category_id,created_at,branches(id,city,address,phone)')
+  .select('id,name,status,owner_id,phone,category_id,created_at,branches(id,city,address,phone,created_at)')
   .order('created_at',{ascending:false});
  if(error){adminMessage('Не удалось загрузить организации: '+safeText(error.message));return}
  const rows=(data||[]).map(b=>{
-  const br=(b.branches||[])[0]||{};
+  const br=(b.branches||[]).slice().sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0))[0]||{};
   return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(b.status)+' · '+safeText(br.city||'Шымкент')+', '+safeText(br.address||'Адрес не указан')+'</p><button class="chip active" data-edit-business="'+b.id+'">Открыть и редактировать</button></article>';
  }).join('');
  adminMessage('<div style="display:grid;gap:10px"><button class="chip active" id="newAdminBusiness">+ Создать организацию</button><h3>Все организации ('+(data||[]).length+')</h3>'+(rows||'<p class="meta">Организаций пока нет.</p>')+'</div>');
@@ -335,10 +335,10 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
  let b=null,branch=null,services=[];
  if(id){
   const r=await supabaseClient.from('businesses')
-   .select('id,name,description,phone,category_id,status,owner_id,promotion_text,branches(id,city,address,phone)')
+   .select('id,name,description,phone,category_id,status,owner_id,promotion_text,branches(id,city,address,phone,created_at)')
    .eq('id',id).single();
   if(r.error){adminMessage('Не удалось открыть карточку: '+safeText(r.error.message));return}
-  b=r.data;branch=(b.branches||[])[0]||null;
+  b=r.data;b.branches=(b.branches||[]).sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0));branch=b.branches[0]||null;
   const sr=await supabaseClient.from('services').select('id,name,description,price').eq('business_id',id).order('created_at',{ascending:false});
   if(sr.error){adminMessage('Карточка открыта, но услуги не загрузились: '+safeText(sr.error.message));return}
   services=sr.data||[];
@@ -354,7 +354,7 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
  '<label>Акция / специальное предложение</label><textarea id="admBizPromotion" maxlength="500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b?.promotion_text||'')+'</textarea>'+
  '<button class="chip active" id="saveAdminBusiness">Сохранить карточку</button><p id="admSaveStatus" class="meta"></p></div>'+
  (b?'<div class="card" style="margin-top:12px"><h3>Филиалы и дополнительные адреса</h3><div id="adminExtraBranches">'+((b.branches||[]).slice(1).map(x=>'<div class="notice" style="margin:6px 0"><b>'+safeText(x.city||'Шымкент')+'</b> · '+safeText(x.address||'Адрес не указан')+' · '+safeText(x.phone||'Телефон не указан')+' <button class="chip" data-edit-extra-branch="'+x.id+'">Изменить</button> <button class="chip" data-delete-extra-branch="'+x.id+'">Удалить</button></div>').join('')||'<p class="meta">Дополнительных филиалов пока нет.</p>')+'</div><input id="newBranchAddress" maxlength="250" placeholder="Адрес нового филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newBranchPhone" placeholder="Телефон филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><button class="chip active" id="addAdminBranch">Добавить филиал</button></div>':'')+
- (b?'<div class="card" style="margin-top:12px"><h3>Услуги и товары</h3><div id="adminServices">'+(services.map(s=>'<div class="notice" style="margin:6px 0"><b>'+safeText(s.name)+'</b> · '+safeText(s.price??'Цена не указана')+'<p class="meta">'+safeText(s.description||'')+'</p><button class="chip" data-del-service="'+s.id+'">Удалить</button></div>').join('')||'<p class="meta">Услуг пока нет.</p>')+'</div><input id="newServiceName" placeholder="Название услуги / товара" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newServicePrice" type="number" min="0" step="0.01" placeholder="Цена" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><textarea id="newServiceDescription" placeholder="Описание" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"></textarea><button class="chip active" id="addAdminService">Добавить услугу</button></div>'+
+ (b?'<div class="card" style="margin-top:12px"><h3>Услуги и товары</h3><div id="adminServices">'+(services.map(s=>'<div class="notice" style="margin:6px 0"><b>'+safeText(s.name)+'</b> · '+safeText(s.price??'Цена не указана')+'<p class="meta">'+safeText(s.description||'')+'</p><button class="chip" data-edit-service="'+s.id+'">Изменить</button> <button class="chip" data-del-service="'+s.id+'">Удалить</button></div>').join('')||'<p class="meta">Услуг пока нет.</p>')+'</div><input id="newServiceName" placeholder="Название услуги / товара" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="newServicePrice" type="number" min="0" step="0.01" placeholder="Цена" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><textarea id="newServiceDescription" placeholder="Описание" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"></textarea><button class="chip active" id="addAdminService">Добавить услугу</button></div>'+
  '<div class="card" style="margin-top:12px"><h3>Фотографии</h3><input id="adminPhotoFile" type="file" accept="image/jpeg,image/png,image/webp"><button class="chip active" id="uploadAdminPhoto">Загрузить фото на проверку</button><p id="adminPhotoStatus" class="meta"></p></div>':'<p class="meta">Сначала сохраните организацию, чтобы добавить услуги и фотографии.</p>');
  adminMessage(html);
  $('#backAdminDirectory').onclick=()=>returnTo?returnTo():loadAdminDirectory();
@@ -403,18 +403,29 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    if(r.error){alert('Не удалось удалить филиал: '+r.error.message);return}
    await openAdminBusinessEditor(id,ownerId,returnTo);
   });
+  document.querySelectorAll('[data-edit-service]').forEach(btn=>btn.onclick=async()=>{
+   const item=services.find(x=>x.id===btn.dataset.editService);if(!item)return;
+   const name=prompt('Название услуги или товара',item.name||'');if(name===null)return;
+   const price=prompt('Цена (оставьте пустым, если цена не указана)',item.price??'');if(price===null)return;
+   const description=prompt('Описание услуги или товара',item.description||'');if(description===null)return;
+   if(!name.trim()){alert('Название не может быть пустым.');return}
+   if(price.trim()!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){alert('Укажите корректную цену.');return}
+   const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',item.id);
+   if(r.error){alert('Не удалось изменить услугу: '+r.error.message);return}
+   await openAdminBusinessEditor(id,ownerId,returnTo);
+  });
   document.querySelectorAll('[data-del-service]').forEach(btn=>btn.onclick=async()=>{
    if(!confirm('Удалить эту услугу?'))return;
    const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.delService);
    if(r.error){alert('Ошибка удаления: '+r.error.message);return}
-   await openAdminBusinessEditor(id);
+   await openAdminBusinessEditor(id,ownerId,returnTo);
   });
   $('#addAdminService').onclick=async()=>{
    const name=$('#newServiceName').value.trim(),price=$('#newServicePrice').value;
    if(!name){alert('Введите название услуги.');return}
    const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:$('#newServiceDescription').value.trim()||null});
    if(r.error){alert('Не удалось добавить услугу: '+r.error.message);return}
-   await openAdminBusinessEditor(id);
+   await openAdminBusinessEditor(id,ownerId,returnTo);
   };
   $('#uploadAdminPhoto').onclick=async()=>{
    const file=$('#adminPhotoFile').files[0];if(!file){$('#adminPhotoStatus').textContent='Выберите файл.';return}
