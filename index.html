@@ -225,28 +225,35 @@ function qaydaDateLocale(){return qaydaLanguage==='kk'?'kk-KZ':qaydaLanguage==='
 async function loadPending(){
  adminMessage('Загружаем заявки…');
  const {data,error}=await supabaseClient.from('businesses')
-  .select('id,name,description,phone,category_id,status,created_at,branches(city,address,phone)')
-  .in('status',['pending','rejected']).order('created_at',{ascending:false});
+  .select('id,name,description,phone,category_id,status,created_at,reviewed_at,correction_reason,branches(city,address,phone)')
+  .in('status',['pending','needs_changes','rejected']).order('created_at',{ascending:false});
  if(error){adminMessage('Не удалось загрузить заявки: '+safeText(error.message));return}
  if(!data?.length){adminMessage('Заявок на проверку нет.');return}
  const rows=data.map(b=>{
   const br=(b.branches||[])[0];const cat=categories.find(x=>x.id===b.category_id);
-  return '<article class="card" style="margin:10px 0"><span class="tag">'+safeText(b.status==='pending'?'Ожидает проверки':'Отклонена')+'</span><h3>'+safeText(b.name)+'</h3><p class="desc">'+safeText(b.description)+'</p><p class="meta">'+safeText(cat?.name_ru||'Без категории')+' · '+safeText(br?.city||'Шымкент')+', '+safeText(br?.address||'Адрес не указан')+'</p><p class="meta">'+safeText(b.phone||br?.phone||'Телефон не указан')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-approve="'+b.id+'">Одобрить</button><button class="chip" data-reject="'+b.id+'">Отклонить</button></div></article>';
+  const labels={pending:'Ожидает проверки',needs_changes:'Нужны исправления',rejected:'Отклонена'};
+  const reason=b.correction_reason?'<p class="meta"><b>Причина предыдущего решения:</b> '+safeText(b.correction_reason)+'</p>':'';
+  return '<article class="card" style="margin:10px 0"><span class="tag">'+safeText(labels[b.status]||b.status)+'</span><h3>'+safeText(b.name)+'</h3><p class="desc">'+safeText(b.description)+'</p><p class="meta">'+safeText(cat?.name_ru||'Без категории')+' · '+safeText(br?.city||'Шымкент')+', '+safeText(br?.address||'Адрес не указан')+'</p><p class="meta">'+safeText(b.phone||br?.phone||'Телефон не указан')+'</p>'+reason+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-approve="'+b.id+'">Одобрить</button><button class="chip" data-corrections="'+b.id+'">Запросить исправления</button><button class="chip" data-reject="'+b.id+'">Отклонить</button></div></article>';
  }).join('');
  adminMessage(rows);
  document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.approve,'active'));
+ document.querySelectorAll('[data-corrections]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.corrections,'needs_changes'));
  document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=()=>reviewBusiness(b.dataset.reject,'rejected'));
-}
-async function reviewBusiness(id,status){
+}async function reviewBusiness(id,status){
  let reason=null;
- if(status==='rejected'){reason=qaydaPrompt('Укажите причину отклонения заявки:');if(!reason||!reason.trim()){qaydaAlert('Для отклонения нужна причина.');return}reason=reason.trim()}
- const {data:{user}}=await supabaseClient.auth.getUser();
+ if(status==='rejected'||status==='needs_changes'){
+  reason=qaydaPrompt(status==='rejected'?'Укажите причину отклонения заявки:':'Что предпринимателю нужно исправить?');
+  if(!reason||!reason.trim()){qaydaAlert('Укажите причину, чтобы предприниматель понимал решение.');return}
+  reason=reason.trim();
+ }
+ const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+ if(userError||!user){qaydaAlert('Не удалось подтвердить аккаунт администратора.');return}
  const patch={status,reviewed_by:user.id,reviewed_at:new Date().toISOString(),correction_reason:reason};
- const {error}=await supabaseClient.from('businesses').update(patch).eq('id',id);
+ const {data,error}=await supabaseClient.from('businesses').update(patch).eq('id',id).in('status',['pending','needs_changes','rejected']).select('id').maybeSingle();
  if(error){qaydaAlert('Не удалось сохранить решение: '+error.message);return}
+ if(!data){qaydaAlert('Заявка уже изменилась. Обновляю список.')}
  await loadPending();
-}
-async function loadAdminCategories(){
+}async function loadAdminCategories(){
  adminMessage('Загружаем категории…');
  const {data,error}=await supabaseClient.from('categories').select('id,name_ru,name_kk,slug,parent_id').order('name_ru');
  if(error){adminMessage('Не удалось загрузить категории: '+safeText(error.message));return}
