@@ -52,7 +52,7 @@
 <input id="bizCity" required value="Шымкент" placeholder="Город *" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">
 <input id="bizAddress" required maxlength="250" placeholder="Адрес *" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">
 <button class="chip active" type="submit" id="submitBusiness">Отправить на проверку</button><p id="formStatus" class="meta" aria-live="polite"></p>
-</form></div></div></section><footer>Қайда барамыз? · Первый этап каталога. Информация появится здесь после добавления и подтверждения организаций.</footer></main>
+</form></div></div></section><section id="businessDetailModal" role="dialog" aria-modal="true" aria-labelledby="businessDetailTitle" style="display:none;position:fixed;inset:0;z-index:900;background:#0009;padding:16px;overflow:auto;align-items:flex-start;justify-content:center"><div style="width:min(680px,100%);margin:auto;background:#f6f8f7;border-radius:18px;padding:18px;box-shadow:0 18px 60px #0004"><button type="button" id="businessDetailClose" class="chip" style="float:right">×</button><div id="businessDetailContent"></div></div></section><footer>Қайда барамыз? · Первый этап каталога. Информация появится здесь после добавления и подтверждения организаций.</footer></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 // Публичные настройки подключения сайта к Supabase.
 // Здесь допустим только Publishable key (sb_publishable_...) или старый anon key.
@@ -2800,7 +2800,50 @@ function esc(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 function setStatus(t){$('#status').textContent=t}
 function qaydaCategoryName(cat){return qaydaLanguage==='kk'?(cat.name_kk||cat.name_ru):qaydaLanguage==='en'?(cat.name_en||cat.name_ru):cat.name_ru}
 function renderCategories(){const root=$('#categories');root.innerHTML='';const all=document.createElement('button');all.className='chip'+(selected==='all'?' active':'');all.textContent=qaydaLanguage==='kk'?'Барлығы':qaydaLanguage==='en'?'All':'Все';all.onclick=()=>{selected='all';renderCategories();renderBusinesses()};root.append(all);categories.forEach(c=>{const b=document.createElement('button');b.className='chip'+(selected===c.id?' active':'');b.textContent=qaydaCategoryName(c);b.onclick=()=>{selected=c.id;renderCategories();renderBusinesses()};root.append(b)})}
-function renderBusinesses(){const q=$('#q').value.trim().toLowerCase();const list=businesses.filter(b=>(selected==='all'||b.category_id===selected)&&(!q||[b.name,b.description].some(x=>(x||'').toLowerCase().includes(q))));const root=$('#cards');root.innerHTML='';if(!list.length){root.innerHTML='<div class="notice">Пока нет организаций по этому запросу. Попробуйте другую категорию или поиск.</div>';return}list.forEach(b=>{const card=document.createElement('article');card.className='catalog-card';const media=document.createElement('div');media.className='catalog-media';if(b.cover_photo_path){const img=document.createElement('img');img.className='catalog-cover';img.alt=b.name||'Фото организации';img.loading='lazy';media.append(img);supabaseClient.storage.from('business-photos').createSignedUrl(b.cover_photo_path,3600).then(({data,error})=>{if(!img.isConnected)return;if(error||!data?.signedUrl){const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.replaceChildren(empty);return}img.src=data.signedUrl}).catch(()=>{if(!img.isConnected)return;const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.replaceChildren(empty)})}else{const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.append(empty)}card.append(media);const title=document.createElement('h3');title.className='catalog-name';title.textContent=b.name||'';card.append(title);root.append(card)})}
+function openPublicBusiness(b){
+ const modal=$('#businessDetailModal'),root=$('#businessDetailContent');
+ if(!modal||!root)return;
+ const branches=Array.isArray(b.branches)?b.branches:[];
+ const addresses=branches.map((br,i)=>{
+  const address=[br.city||'Шымкент',br.address].filter(Boolean).join(', ');
+  const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address+', Казахстан');
+  return '<article class="notice" style="margin:8px 0"><b>'+(branches.length>1?'Филиал '+(i+1):'Адрес')+'</b><p>'+safeText(address||'Адрес не указан')+'</p>'+(address?'<a class="phone" href="'+maps+'" target="_blank" rel="noopener noreferrer">Построить маршрут</a>':'')+'</article>';
+ }).join('');
+ const phone=String(b.phone||'').trim(),phoneHref=phone.replace(/[^0-9+]/g,'');
+ const category=categories.find(x=>x.id===b.category_id);
+ root.innerHTML='<div style="padding-top:28px"><p class="tag">'+safeText(category?qaydaCategoryName(category):'Организация')+'</p><h2 id="businessDetailTitle">'+safeText(b.name||'')+'</h2>'+
+ (b.description?'<h3>Описание</h3><p class="desc" style="white-space:pre-wrap">'+safeText(b.description)+'</p>':'')+
+ (phone?'<p><b>Телефон:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+
+ (addresses?'<h3>Адреса</h3>'+addresses:'<p class="meta">Адрес пока не указан.</p>')+
+ '<button type="button" class="chip" id="businessDetailDone">Закрыть</button></div>';
+ modal.style.display='flex';
+ $('#businessDetailDone').onclick=()=>{modal.style.display='none'};
+}
+function renderBusinesses(){
+ const q=$('#q').value.trim().toLowerCase();
+ const list=businesses.filter(b=>(selected==='all'||b.category_id===selected)&&(!q||[b.name,b.description,...(b.branches||[]).flatMap(x=>[x.city,x.address])].some(x=>(x||'').toLowerCase().includes(q))));
+ const root=$('#cards');root.innerHTML='';
+ if(!list.length){root.innerHTML='<div class="notice">Пока нет организаций по этому запросу. Попробуйте другую категорию или поиск.</div>';return}
+ list.forEach(b=>{
+  const card=document.createElement('article');card.className='catalog-card';card.style.cursor='pointer';card.setAttribute('role','button');card.setAttribute('tabindex','0');card.setAttribute('aria-label','Подробнее: '+(b.name||''));
+  const media=document.createElement('div');media.className='catalog-media';
+  if(b.cover_photo_path){
+   const img=document.createElement('img');img.className='catalog-cover';img.alt=b.name||'Фото организации';img.loading='lazy';media.append(img);
+   supabaseClient.storage.from('business-photos').createSignedUrl(b.cover_photo_path,3600).then(({data,error})=>{
+    if(!img.isConnected)return;
+    if(error||!data?.signedUrl){const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.replaceChildren(empty);return}
+    img.src=data.signedUrl;
+   }).catch(()=>{if(!img.isConnected)return;const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.replaceChildren(empty)});
+  }else{const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.append(empty)}
+  card.append(media);
+  const title=document.createElement('h3');title.className='catalog-name';title.textContent=b.name||'';card.append(title);
+  const first=(b.branches||[])[0];
+  if(first?.address){const address=document.createElement('p');address.className='meta';address.style.padding='0 8px 8px';address.textContent=first.address;card.append(address)}
+  card.addEventListener('click',()=>openPublicBusiness(b));
+  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPublicBusiness(b)}});
+  root.append(card);
+ });
+}
 async function init(){qaydaInitLanguage();if(!window.supabase){setStatus('Не загрузилась библиотека Supabase. Проверьте интернет и откройте сайт через веб-хостинг.');$('#categories').innerHTML='<span class="meta">Ожидает подключения</span>';$('#cards').innerHTML='<div class="notice">Настройки проекта уже встроены. Для подключения откройте сайт через интернет-хостинг, а не из ZIP-архива.</div>';return}if(!window.QAYDA_CONFIG||!QAYDA_CONFIG.url||!QAYDA_CONFIG.anonKey){setStatus('Не найдены настройки подключения.');return}
 supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();loadPublicFestiveBranding();try{const [cr,br]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en').order('name_ru'),supabaseClient.rpc('qayda_public_catalog')]);if(cr.error)throw cr.error;if(br.error)throw br.error;categories=cr.data||[];businesses=br.data||[];renderCategories();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=qaydaCategoryName(c);sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
 let currentTermsDocument=null;
@@ -3468,6 +3511,7 @@ async function loadAdminJournal(){
  }
  await loadNextJournalPage();
 }
+Object.assign(QAYDA_TRANSLATIONS,{"Подробнее":["Толығырақ","Details"],"Адрес":["Мекенжай","Address"],"Адреса":["Мекенжайлар","Addresses"],"Описание":["Сипаттама","Description"],"Телефон":["Телефон","Phone"],"Построить маршрут":["Маршрут құру","Get directions"],"Закрыть":["Жабу","Close"],"Филиал ":["Филиал ","Branch "],"Организация":["Ұйым","Organization"]});
 Object.assign(QAYDA_TRANSLATIONS,{"Мои данные предпринимателя":["Кәсіпкердің жеке деректері","Entrepreneur details"],"Загружаем ваши данные…":["Деректеріңіз жүктелуде…","Loading your details…"],"Данные предпринимателя":["Кәсіпкер деректері","Entrepreneur details"],"Личные и юридические данные":["Жеке және заңды деректер","Personal and legal details"],"Форма бизнеса (ИП / ТОО)":["Кәсіпкерлік нысаны (ЖК / ЖШС)","Business type (sole proprietor / LLC)"],"Контактное лицо":["Байланыс тұлғасы","Contact person"],"Юридическое наименование":["Заңды атауы","Legal name"],"Личный телефон":["Жеке телефон","Private phone"],"Личная электронная почта":["Жеке электрондық пошта","Private email"],"Банковские реквизиты (не публикуются)":["Банк деректемелері (жарияланбайды)","Bank details (not public)"],"Публичное имя":["Жария аты","Public name"],"Публичный телефон":["Жария телефон","Public phone"],"Публичная почта":["Жария электрондық пошта","Public email"],"Показывать публичное имя":["Жария атты көрсету","Show public name"],"Показывать телефон":["Телефонды көрсету","Show phone"],"Показывать почту":["Электрондық поштаны көрсету","Show email"],"Сохранить данные":["Деректерді сақтау","Save details"],"Данные предпринимателя сохранены.":["Кәсіпкер деректері сақталды.","Entrepreneur details saved."]});
 Object.assign(QAYDA_TRANSLATIONS,{"Филиалы и адреса":["Филиалдар мен мекенжайлар","Branches and addresses"],"Услуги":["Қызметтер","Services"],"Фотографии всего":["Барлық фотосуреттер","Total photos"],"Фото ожидают проверки":["Тексеруді күткен фотолар","Photos awaiting review"],"Одобренные фото":["Мақұлданған фотолар","Approved photos"]});
 async function loadAdminStats(){
@@ -3982,7 +4026,7 @@ function setupOwner(){
  supabaseClient.auth.getSession().then(({data:{session}})=>showAuth(session));
  supabaseClient.auth.onAuthStateChange((_e,session)=>showAuth(session));
 }
-$('#profileBtn').addEventListener('click',()=>{$('#accountModal').style.display='flex'});$('#accountClose').addEventListener('click',()=>{$('#accountModal').style.display='none'});$('#accountModal').addEventListener('click',e=>{if(e.target===$('#accountModal'))$('#accountModal').style.display='none'});$('#searchBtn').addEventListener('click',renderBusinesses);$('#q').addEventListener('input',renderBusinesses);init();
+$('#businessDetailClose').addEventListener('click',()=>{$('#businessDetailModal').style.display='none'});$('#businessDetailModal').addEventListener('click',e=>{if(e.target===$('#businessDetailModal'))$('#businessDetailModal').style.display='none'});$('#profileBtn').addEventListener('click',()=>{$('#accountModal').style.display='flex'});$('#accountClose').addEventListener('click',()=>{$('#accountModal').style.display='none'});$('#accountModal').addEventListener('click',e=>{if(e.target===$('#accountModal'))$('#accountModal').style.display='none'});$('#searchBtn').addEventListener('click',renderBusinesses);$('#q').addEventListener('input',renderBusinesses);init();
 
 </script>
 </body></html>
