@@ -3639,35 +3639,147 @@ async function openAdminProfile(userId, adminRows){
 async function loadOwnerBusinesses(){
  const root=$('#ownerBusinesses');if(!root)return;
  root.textContent='Загружаем ваши организации…';
+ const userResult=await supabaseClient.auth.getUser();
+ if(userResult.error||!userResult.data?.user){root.textContent='Не удалось проверить аккаунт. Войдите снова.';return}
  const {data,error}=await supabaseClient.from('businesses')
-  .select('id,name,description,phone,status,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone)')
-  .eq('owner_id',(await supabaseClient.auth.getUser()).data.user.id)
-  .order('created_at',{ascending:false});
+  .select('id,name,description,phone,promotion_text,status,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone,created_at)')
+  .eq('owner_id',userResult.data.user.id).order('created_at',{ascending:false});
  if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
  if(!data?.length){root.textContent='У вас пока нет добавленных организаций.';return}
- root.innerHTML=data.map(b=>{const reason=b.status==='rejected'?b.rejection_reason:b.correction_reason;return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText((b.branches||[])[0]?.address||'Адрес не указан')+'</p>'+(reason?'<p class="meta"><b>Комментарий администратора:</b> '+safeText(reason)+'</p>':'')+(b.reviewed_at?'<p class="meta">Последнее решение: '+new Date(b.reviewed_at).toLocaleString(qaydaDateLocale())+'</p>':'')+'<button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button></article>'}).join('');
- document.querySelectorAll('[data-owner-edit]').forEach(btn=>btn.onclick=()=>openOwnerBusinessEditor(btn.dataset.ownerEdit,data));
+ root.innerHTML=data.map(b=>{const reason=b.status==='rejected'?b.rejection_reason:b.correction_reason;const first=(b.branches||[]).slice().sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0))[0];return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText(first?.address||'Адрес не указан')+'</p>'+(reason?'<p class="meta"><b>Комментарий администратора:</b> '+safeText(reason)+'</p>':'')+(b.reviewed_at?'<p class="meta">Последнее решение: '+new Date(b.reviewed_at).toLocaleString(qaydaDateLocale())+'</p>':'')+'<button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button></article>'}).join('');
+ root.querySelectorAll('[data-owner-edit]').forEach(btn=>btn.onclick=()=>openOwnerBusinessEditor(btn.dataset.ownerEdit,data));
 }
-function openOwnerBusinessEditor(id,items){
+async function openOwnerBusinessEditor(id,items){
  const b=items.find(x=>x.id===id);if(!b)return;
- const br=(b.branches||[])[0]||{};
+ const root=$('#ownerEditor');if(!root)return;
+ const userResult=await supabaseClient.auth.getUser(),user=userResult.data?.user;
+ if(userResult.error||!user){root.textContent='Сессия завершена. Войдите снова.';return}
+ const branches=(b.branches||[]).slice().sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0));
+ const primary=branches[0]||null;
  const decisionReason=b.status==='rejected'?b.rejection_reason:b.correction_reason;
- $('#ownerEditor').innerHTML='<div class="card"><h3 style="margin-top:0">Страница организации</h3>'+(decisionReason?'<div class="notice"><b>Комментарий администратора:</b> '+safeText(decisionReason)+'</div>':'')+'<label>Название</label><input id="ownName" maxlength="120" value="'+safeText(b.name)+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Описание</label><textarea id="ownDescription" maxlength="1500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b.description||'')+'</textarea><label>Телефон</label><input id="ownPhone" value="'+safeText(b.phone||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Адрес</label><input id="ownAddress" maxlength="250" value="'+safeText(br.address||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><p class="meta">Статус карточки: '+safeText(qaydaStatusLabel(b.status))+'. Изменения сохраняются после нажатия кнопки.</p><button class="chip active" id="saveOwnerBusiness">Сохранить изменения</button> <button class="chip" id="cancelOwnerEdit">Закрыть</button><p id="ownerEditStatus" class="meta" aria-live="polite"></p></div>';
- $('#cancelOwnerEdit').onclick=()=>{$('#ownerEditor').innerHTML=''};
+ const [serviceResult,photoResult]=await Promise.all([
+  supabaseClient.from('services').select('id,name,description,price').eq('business_id',id).order('created_at',{ascending:false}),
+  supabaseClient.from('business_photos').select('id,storage_path,status,is_primary,created_at,rejection_reason').eq('business_id',id).order('created_at',{ascending:false})
+ ]);
+ if(serviceResult.error||photoResult.error){root.textContent='Не удалось загрузить разделы карточки: '+(serviceResult.error||photoResult.error).message;return}
+ const services=serviceResult.data||[],photos=photoResult.data||[];
+ const signedPhotos=await Promise.all(photos.map(async p=>{const r=await supabaseClient.storage.from('business-photos').createSignedUrl(p.storage_path,1800);return {...p,signed_url:r.data?.signedUrl||null}}));
+ const photoHtml=signedPhotos.map(p=>'<div class="notice" style="margin:7px 0;display:flex;gap:10px;align-items:center">'+(p.signed_url?'<img src="'+safeText(p.signed_url)+'" alt="Фото организации" style="width:76px;height:64px;object-fit:cover;border-radius:8px">':'')+'<div style="flex:1"><b>'+safeText(({pending:'Ожидает проверки',approved:'Одобрено',rejected:'Отклонено'}[p.status]||p.status))+'</b>'+(p.rejection_reason?'<p class="meta">'+safeText(p.rejection_reason)+'</p>':'')+(p.is_primary?'<p class="meta">Главное фото</p>':'')+'</div>'+(p.status==='pending'?'<button class="chip" data-owner-photo-delete="'+p.id+'">Удалить</button>':'')+'</div>').join('')||'<p class="meta">Фотографий пока нет.</p>';
+ const branchHtml=branches.map((x,i)=>'<div class="notice" style="margin:7px 0"><b>'+(i===0?'Основной адрес':'Филиал '+(i+1))+'</b><p class="meta">'+safeText(x.city||'Шымкент')+' · '+safeText(x.address)+' · '+safeText(x.phone||'Телефон не указан')+'</p>'+(i>0?'<button class="chip" data-owner-branch-delete="'+x.id+'">Удалить филиал</button>':'')+'</div>').join('');
+ const serviceHtml=services.map(x=>'<div class="notice" style="margin:7px 0"><b>'+safeText(x.name)+'</b> · '+safeText(x.price??'Цена не указана')+(x.description?'<p class="meta">'+safeText(x.description)+'</p>':'')+'<button class="chip" data-owner-service-edit="'+x.id+'">Изменить</button> <button class="chip" data-owner-service-delete="'+x.id+'">Удалить</button></div>').join('')||'<p class="meta">Услуг и товаров пока нет.</p>';
+ root.innerHTML='<div class="card"><h3 style="margin-top:0">Страница организации</h3>'+(decisionReason?'<div class="notice"><b>Комментарий администратора:</b> '+safeText(decisionReason)+'</div>':'')+
+ '<label>Название</label><input id="ownName" maxlength="120" value="'+safeText(b.name)+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Описание</label><textarea id="ownDescription" maxlength="1500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b.description||'')+'</textarea>'+
+ '<label>Телефон организации</label><input id="ownPhone" value="'+safeText(b.phone||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Основной адрес</label><input id="ownAddress" maxlength="250" value="'+safeText(primary?.address||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Акция / специальное предложение</label><textarea id="ownPromotion" maxlength="500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b.promotion_text||'')+'</textarea>'+
+ '<p class="meta">Статус карточки: '+safeText(qaydaStatusLabel(b.status))+'. Решение о публикации принимает администратор.</p><button class="chip active" id="saveOwnerBusiness">Сохранить изменения</button> <button class="chip" id="cancelOwnerEdit">Закрыть</button><p id="ownerEditStatus" class="meta" aria-live="polite"></p></div>'+
+ '<div class="card" style="margin-top:12px"><h3>Филиалы и дополнительные адреса</h3><div id="ownerBranches">'+branchHtml+'</div><input id="ownerNewBranchAddress" maxlength="250" placeholder="Адрес нового филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="ownerNewBranchPhone" placeholder="Телефон филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><button class="chip active" id="ownerAddBranch">Добавить филиал</button><p id="ownerBranchStatus" class="meta"></p></div>'+
+ (branches.length?'<div class="card" style="margin-top:12px"><h3>График работы</h3><label for="ownerHoursBranch">Филиал</label><select id="ownerHoursBranch" style="width:100%;padding:10px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+branches.map((x,i)=>'<option value="'+x.id+'">'+safeText((x.city||'Шымкент')+' · '+x.address)+'</option>').join('')+'</select><div id="ownerWorkingHours">Загружаем график…</div><button class="chip active" id="saveOwnerWorkingHours">Сохранить график</button><p id="ownerHoursStatus" class="meta"></p></div>':'')+
+ '<div class="card" style="margin-top:12px"><h3>Услуги и товары</h3><div id="ownerServices">'+serviceHtml+'</div><input id="ownerServiceName" maxlength="120" placeholder="Название услуги / товара" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="ownerServicePrice" type="number" min="0" step="0.01" placeholder="Цена" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><textarea id="ownerServiceDescription" maxlength="1000" placeholder="Описание" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"></textarea><button class="chip active" id="ownerAddService">Добавить услугу</button><p id="ownerServiceStatus" class="meta"></p></div>'+
+ '<div class="card" style="margin-top:12px"><h3>Фотографии организации</h3><div id="ownerPhotos">'+photoHtml+'</div><input id="ownerPhotoFile" type="file" accept="image/jpeg,image/png,image/webp" style="display:block;margin:8px 0"><button class="chip active" id="ownerUploadPhoto">Загрузить фото на проверку</button><p class="meta">Форматы: JPG, PNG или WebP. Каждая новая фотография проходит проверку администратора.</p><p id="ownerPhotoStatus" class="meta"></p></div>';
+ $('#cancelOwnerEdit').onclick=()=>{root.innerHTML=''};
  $('#saveOwnerBusiness').onclick=async()=>{
   const name=$('#ownName').value.trim(),description=$('#ownDescription').value.trim(),phone=$('#ownPhone').value.trim(),address=$('#ownAddress').value.trim();
-  if(!name||!address){$('#ownerEditStatus').textContent='Название и адрес обязательны.';return}
-  $('#saveOwnerBusiness').disabled=true;$('#ownerEditStatus').textContent='Сохраняем…';
-  const {error}=await supabaseClient.from('businesses').update({name,description:description||null,phone:phone||null}).eq('id',id);
-  if(error){$('#ownerEditStatus').textContent='Ошибка сохранения: '+error.message;$('#saveOwnerBusiness').disabled=false;return}
-  if(br.id){
-   const {error:branchError}=await supabaseClient.from('branches').update({address,phone:phone||null}).eq('id',br.id);
-   if(branchError){$('#ownerEditStatus').textContent='Основные данные сохранены, но адрес не обновлён: '+branchError.message;$('#saveOwnerBusiness').disabled=false;return}
-  }
-  $('#ownerEditStatus').textContent='Изменения сохранены.';
-  await loadOwnerBusinesses();
-  $('#saveOwnerBusiness').disabled=false;
+  if(!name||!address){$('#ownerEditStatus').textContent='Название и основной адрес обязательны.';return}
+  const button=$('#saveOwnerBusiness');button.disabled=true;$('#ownerEditStatus').textContent='Сохраняем…';
+  const upd=await supabaseClient.from('businesses').update({name,description:description||null,phone:phone||null,promotion_text:$('#ownPromotion').value.trim()||null}).eq('id',id);
+  if(upd.error){$('#ownerEditStatus').textContent='Ошибка сохранения: '+upd.error.message;button.disabled=false;return}
+  let brResult;
+  if(primary)brResult=await supabaseClient.from('branches').update({address,phone:phone||null}).eq('id',primary.id);
+  else brResult=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null});
+  if(brResult.error){$('#ownerEditStatus').textContent='Основные данные сохранены, но адрес не обновлён: '+brResult.error.message;button.disabled=false;return}
+  $('#ownerEditStatus').textContent='Изменения сохранены.';await loadOwnerBusinesses();button.disabled=false;
  };
+ $('#ownerAddBranch').onclick=async()=>{
+  const address=$('#ownerNewBranchAddress').value.trim(),phone=$('#ownerNewBranchPhone').value.trim(),button=$('#ownerAddBranch');
+  if(!address){$('#ownerBranchStatus').textContent='Укажите адрес филиала.';return}
+  button.disabled=true;
+  const r=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null});
+  if(r.error){$('#ownerBranchStatus').textContent='Не удалось добавить филиал: '+r.error.message;button.disabled=false;return}
+  $('#ownerBranchStatus').textContent='Филиал добавлен.';await openOwnerBusinessEditor(id,items);
+ };
+ root.querySelectorAll('[data-owner-branch-delete]').forEach(btn=>btn.onclick=async()=>{
+  if(!qaydaConfirm('Удалить этот дополнительный филиал?'))return;
+  const r=await supabaseClient.from('branches').delete().eq('id',btn.dataset.ownerBranchDelete);
+  if(r.error){qaydaAlert('Не удалось удалить филиал: '+r.error.message);return}
+  await openOwnerBusinessEditor(id,items);
+ });
+ if(branches.length){
+  const dayNames=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+  const loadHours=async()=>{
+   const branchId=$('#ownerHoursBranch').value;$('#ownerWorkingHours').textContent='Загружаем график…';
+   const r=await supabaseClient.from('branch_working_hours').select('day_of_week,is_day_off,is_24_hours,opens_at,closes_at').eq('branch_id',branchId).order('day_of_week');
+   if(r.error){$('#ownerWorkingHours').textContent='Не удалось загрузить график: '+r.error.message;return}
+   const map=Object.fromEntries((r.data||[]).map(x=>[x.day_of_week,x]));
+   $('#ownerWorkingHours').innerHTML=dayNames.map((day,i)=>{const h=map[i+1]||{};return '<div class="notice" style="margin:6px 0;padding:9px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label><input type="checkbox" data-owner-hours-off="'+(i+1)+'" '+(h.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-owner-hours-24="'+(i+1)+'" '+(h.is_24_hours?'checked':'')+'> 24/7</label><input type="time" data-owner-hours-open="'+(i+1)+'" value="'+safeText((h.opens_at||'09:00').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" data-owner-hours-close="'+(i+1)+'" value="'+safeText((h.closes_at||'18:00').slice(0,5))+'" style="padding:7px;width:110px"></div></div>'}).join('');
+  };
+  $('#ownerHoursBranch').onchange=loadHours;await loadHours();
+  $('#saveOwnerWorkingHours').onclick=async()=>{
+   const branchId=$('#ownerHoursBranch').value,rows=[];
+   for(let d=1;d<=7;d++){
+    const off=document.querySelector('[data-owner-hours-off="'+d+'"]').checked,all=document.querySelector('[data-owner-hours-24="'+d+'"]').checked;
+    const opens=document.querySelector('[data-owner-hours-open="'+d+'"]').value,closes=document.querySelector('[data-owner-hours-close="'+d+'"]').value;
+    if(!off&&!all&&(!opens||!closes||opens>=closes)){$('#ownerHoursStatus').textContent='Закрытие должно быть позже открытия.';return}
+    rows.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:all,opens_at:off||all?null:opens,closes_at:off||all?null:closes,break_start:null,break_end:null});
+   }
+   const button=$('#saveOwnerWorkingHours');button.disabled=true;$('#ownerHoursStatus').textContent='Сохраняем график…';
+   const r=await supabaseClient.from('branch_working_hours').upsert(rows,{onConflict:'branch_id,day_of_week'});
+   $('#ownerHoursStatus').textContent=r.error?'Ошибка сохранения: '+r.error.message:'График работы сохранён.';button.disabled=false;
+  };
+ }
+ $('#ownerAddService').onclick=async()=>{
+  const name=$('#ownerServiceName').value.trim(),price=$('#ownerServicePrice').value,description=$('#ownerServiceDescription').value.trim();
+  if(!name){$('#ownerServiceStatus').textContent='Введите название услуги.';return}
+  if(price!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){$('#ownerServiceStatus').textContent='Цена должна быть числом не меньше нуля.';return}
+  const button=$('#ownerAddService');button.disabled=true;
+  const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:description||null});
+  if(r.error){$('#ownerServiceStatus').textContent='Не удалось добавить услугу: '+r.error.message;button.disabled=false;return}
+  await openOwnerBusinessEditor(id,items);
+ };
+ root.querySelectorAll('[data-owner-service-edit]').forEach(btn=>btn.onclick=async()=>{
+  const x=services.find(v=>v.id===btn.dataset.ownerServiceEdit);if(!x)return;
+  const name=qaydaPrompt('Название услуги или товара',x.name||'');if(name===null)return;
+  const price=qaydaPrompt('Цена (пусто — не указана)',x.price??'');if(price===null)return;
+  const description=qaydaPrompt('Описание',x.description||'');if(description===null)return;
+  if(!name.trim()||(price.trim()!==''&&(!Number.isFinite(Number(price))||Number(price)<0))){qaydaAlert('Проверьте название и цену.');return}
+  const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',x.id);
+  if(r.error){qaydaAlert('Не удалось изменить услугу: '+r.error.message);return}
+  await openOwnerBusinessEditor(id,items);
+ });
+ root.querySelectorAll('[data-owner-service-delete]').forEach(btn=>btn.onclick=async()=>{
+  if(!qaydaConfirm('Удалить эту услугу или товар?'))return;
+  const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.ownerServiceDelete);
+  if(r.error){qaydaAlert('Не удалось удалить услугу: '+r.error.message);return}
+  await openOwnerBusinessEditor(id,items);
+ });
+ $('#ownerUploadPhoto').onclick=async()=>{
+  const file=$('#ownerPhotoFile').files[0],button=$('#ownerUploadPhoto');
+  if(!file){$('#ownerPhotoStatus').textContent='Сначала выберите фотографию.';return}
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){ $('#ownerPhotoStatus').textContent='Поддерживаются JPG, PNG и WebP.';return}
+  if(file.size>8*1024*1024){$('#ownerPhotoStatus').textContent='Размер файла не должен превышать 8 МБ.';return}
+  button.disabled=true;$('#ownerPhotoStatus').textContent='Загружаем фото…';
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+  const path=user.id+'/'+id+'/'+Date.now()+'_'+safeName;
+  const bucket=supabaseClient.storage.from('business-photos');
+  const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
+  if(up.error){$('#ownerPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;button.disabled=false;return}
+  const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id});
+  if(ins.error){
+   const cleanup=await bucket.remove([path]);
+   $('#ownerPhotoStatus').textContent='Не удалось сохранить запись фото: '+ins.error.message+(cleanup.error?' Файл остался в хранилище.':' Загруженный файл удалён.');button.disabled=false;return;
+  }
+  $('#ownerPhotoStatus').textContent='Фото загружено и отправлено на проверку.';await openOwnerBusinessEditor(id,items);
+ };
+ root.querySelectorAll('[data-owner-photo-delete]').forEach(btn=>btn.onclick=async()=>{
+  if(!qaydaConfirm('Удалить фотографию, которая ещё ожидает проверки?'))return;
+  const photo=photos.find(p=>p.id===btn.dataset.ownerPhotoDelete);if(!photo)return;
+  const del=await supabaseClient.from('business_photos').delete().eq('id',photo.id).eq('status','pending');
+  if(del.error){qaydaAlert('Не удалось удалить фото: '+del.error.message);return}
+  const storage=await supabaseClient.storage.from('business-photos').remove([photo.storage_path]);
+  if(storage.error)qaydaAlert('Запись удалена, но файл в хранилище не удалось удалить: '+storage.error.message);
+  await openOwnerBusinessEditor(id,items);
+ });
 }
 function setupAdminPanel(){
  $('#saveAdminPassword').onclick=async()=>{
