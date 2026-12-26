@@ -101,3 +101,23 @@ revoke all on function public.qayda_admin_set_active(uuid,boolean) from public;
 grant execute on function public.qayda_admin_list() to authenticated;
 grant execute on function public.qayda_admin_set_role(uuid,text) to authenticated;
 grant execute on function public.qayda_admin_set_active(uuid,boolean) to authenticated;
+
+create or replace function public.qayda_admin_find_user(p_email text)
+returns table(user_id uuid, email text)
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if not public.qayda_is_active_super_admin() then
+    raise exception 'Недостаточно прав';
+  end if;
+  return query
+    select u.id, u.email::text
+    from auth.users u
+    where lower(u.email) = lower(trim(p_email))
+    limit 1;
+end;
+$$;
+revoke all on function public.qayda_admin_find_user(text) from public;
+grant execute on function public.qayda_admin_find_user(text) to authenticated;
