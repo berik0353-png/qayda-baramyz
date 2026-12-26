@@ -702,33 +702,53 @@ async function loadAdminStats(){
 }
 async function loadAdminTerms(){
  adminMessage('Загружаем документы оферты…');
- const {data,error}=await supabaseClient.from('terms_documents').select('id,version,title,body,is_current,published_at,created_at').order('created_at',{ascending:false});
+ const {data,error}=await supabaseClient.from('terms_documents')
+  .select('id,version,title,body,is_current,published_at,created_at')
+  .order('created_at',{ascending:false});
  if(error){adminMessage('Ошибка загрузки документов: '+safeText(error.message));return}
  const docs=data||[];
- const rows=docs.map(d=>'<article class="card" style="margin:9px 0"><b>'+safeText(d.title)+'</b><p class="meta">Версия '+safeText(d.version)+' · '+(d.is_current?'ДЕЙСТВУЕТ':'Черновик / архив')+' · '+(d.published_at?new Date(d.published_at).toLocaleString(qaydaDateLocale()):'не опубликована')+'</p>'+(d.published_at?'<span class="meta">Опубликованная версия — только для чтения</span>':'<button class="chip" data-edit-terms="'+d.id+'">Редактировать черновик</button>')+' '+(!d.is_current&&!d.published_at?'<button class="chip active" data-publish-terms="'+d.id+'">Опубликовать</button>':'')+'</article>').join('');
- adminMessage('<h3>Управление офертой</h3><p class="meta">Публикуйте только после заполнения реквизитов оператора и юридической проверки. Новая публикация заменит текущую версию.</p><button class="chip active" id="newTermsDraft">Создать черновик</button><div style="margin-top:12px">'+(rows||'<p>Документов пока нет.</p>')+'</div>');
- $('#newTermsDraft').onclick=async()=>{
-  const version=qaydaPrompt('Номер версии, например 1.1');if(!version||!version.trim())return;
-  const title=qaydaPrompt('Название документа','Публичная оферта «Қайда барамыз?»');if(!title||!title.trim())return;
-  const body=qaydaPrompt('Полный текст документа (можно вставить многострочный текст):','');if(!body||!body.trim())return;
-  const r=await supabaseClient.from('terms_documents').insert({version:version.trim(),title:title.trim(),body:body.trim(),is_current:false,created_by:(await supabaseClient.auth.getUser()).data.user.id});
-  if(r.error){qaydaAlert('Не удалось создать черновик: '+r.error.message);return}await loadAdminTerms();
+ let editingId=null;
+ const render=()=>{
+  const rows=docs.map(d=>'<article class="card" style="margin:9px 0"><b>'+safeText(d.title)+'</b><p class="meta">Версия '+safeText(d.version)+' · '+(d.is_current?'ДЕЙСТВУЕТ':d.published_at?'Опубликована ранее':'Черновик')+' · '+(d.published_at?new Date(d.published_at).toLocaleString(qaydaDateLocale()):'не опубликована')+'</p>'+(d.published_at?'<span class="meta">Опубликованная версия — только для чтения</span>':'<button class="chip" data-edit-terms="'+d.id+'">Редактировать черновик</button>')+' '+(!d.is_current&&!d.published_at?'<button class="chip active" data-publish-terms="'+d.id+'">Опубликовать</button>':'')+'</article>').join('');
+  adminMessage('<div style="display:grid;gap:10px"><h3>Управление офертой</h3><p class="meta">Публикуйте только после заполнения реквизитов оператора, добавления Политики конфиденциальности и юридической проверки. Опубликованные документы нельзя редактировать.</p><div class="card"><h3 id="termsEditorHeading" style="margin-top:0">Создать черновик</h3><label>Версия</label><input id="termsVersion" maxlength="40" placeholder="Например, 1.1" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Название документа</label><input id="termsTitle" maxlength="200" placeholder="Публичная оферта «Қайда барамыз?»" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px"><label>Полный текст документа</label><textarea id="termsBody" rows="14" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px;box-sizing:border-box" placeholder="Вставьте полный текст оферты…"></textarea><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" id="saveTermsDraft">Сохранить черновик</button><button class="chip" id="cancelTermsEdit" style="display:none">Отменить редактирование</button></div><p id="termsEditorStatus" class="meta" aria-live="polite"></p></div><h3>Документы ('+docs.length+')</h3>'+(rows||'<p>Документов пока нет.</p>')+'</div>');
+  if(editingId){
+   const d=docs.find(x=>x.id===editingId);
+   if(d){
+    $('#termsEditorHeading').textContent='Редактировать черновик · версия '+d.version;
+    $('#termsVersion').value=d.version;$('#termsVersion').disabled=true;
+    $('#termsTitle').value=d.title;$('#termsBody').value=d.body;
+    $('#cancelTermsEdit').style.display='inline-block';
+   }
+  }
+  $('#cancelTermsEdit').onclick=()=>{editingId=null;render()};
+  $('#saveTermsDraft').onclick=async()=>{
+   const version=$('#termsVersion').value.trim(),title=$('#termsTitle').value.trim(),body=$('#termsBody').value.trim();
+   if(!editingId&&!version){$('#termsEditorStatus').textContent='Укажите номер версии.';return}
+   if(!title||body.length<100){$('#termsEditorStatus').textContent='Укажите название и полный текст не короче 100 символов.';return}
+   const btn=$('#saveTermsDraft');btn.disabled=true;$('#termsEditorStatus').textContent='Сохраняем…';
+   let result;
+   if(editingId){
+    result=await supabaseClient.from('terms_documents').update({title,body,updated_at:new Date().toISOString()}).eq('id',editingId).eq('is_current',false).is('published_at',null).select('id').maybeSingle();
+   }else{
+    const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+    if(userError||!user){$('#termsEditorStatus').textContent='Не удалось подтвердить аккаунт главного администратора.';btn.disabled=false;return}
+    result=await supabaseClient.from('terms_documents').insert({version,title,body,is_current:false,created_by:user.id}).select('id').single();
+   }
+   if(result.error){$('#termsEditorStatus').textContent='Ошибка сохранения: '+result.error.message;btn.disabled=false;return}
+   if(editingId&&!result.data){$('#termsEditorStatus').textContent='Черновик уже опубликован или изменён. Обновите список.';btn.disabled=false;return}
+   await loadAdminTerms();
+  };
+  document.querySelectorAll('[data-edit-terms]').forEach(btn=>btn.onclick=()=>{editingId=btn.dataset.editTerms;render();window.scrollTo({top:$('#adminContent').getBoundingClientRect().top+window.scrollY,behavior:'smooth'})});
+  document.querySelectorAll('[data-publish-terms]').forEach(btn=>btn.onclick=async()=>{
+   const d=docs.find(x=>x.id===btn.dataset.publishTerms);if(!d)return;
+   if(d.body.length<100||/НЕ ПУБЛИКОВАТЬ|\[указать/i.test(d.body)){qaydaAlert('Документ содержит незаполненные поля или не прошёл минимальную проверку. Заполните реквизиты, добавьте Политику конфиденциальности и проведите юридическую проверку.');return}
+   if(!qaydaConfirm('Опубликовать версию '+d.version+'? Текущая версия перестанет действовать.'))return;
+   const published=await supabaseClient.rpc('publish_terms_document',{p_document_id:d.id});
+   if(published.error){qaydaAlert('Не удалось опубликовать: '+published.error.message);return}
+   qaydaAlert('Новая версия оферты опубликована.');await loadAdminTerms();
+  });
  };
- document.querySelectorAll('[data-edit-terms]').forEach(btn=>btn.onclick=async()=>{
-  const d=docs.find(x=>x.id===btn.dataset.editTerms);if(!d)return;
-  const title=qaydaPrompt('Название документа',d.title);if(title===null)return;
-  const body=qaydaPrompt('Полный текст документа',d.body);if(body===null)return;
-  const r=await supabaseClient.from('terms_documents').update({title:title.trim(),body:body.trim(),updated_at:new Date().toISOString()}).eq('id',d.id);
-  if(r.error){qaydaAlert('Не удалось сохранить: '+r.error.message);return}await loadAdminTerms();
- });
- document.querySelectorAll('[data-publish-terms]').forEach(btn=>btn.onclick=async()=>{
-  const d=docs.find(x=>x.id===btn.dataset.publishTerms);if(!d)return;
-  if(d.body.includes('НЕ ПУБЛИКОВАТЬ')||d.body.includes('[указать')){qaydaAlert('Документ содержит незаполненные поля. Сначала отредактируйте его.');return}
-  if(!qaydaConfirm('Опубликовать версию '+d.version+'? Текущая версия перестанет действовать.'))return;
-  const published=await supabaseClient.rpc('publish_terms_document',{p_document_id:d.id});
-  if(published.error){qaydaAlert('Не удалось опубликовать: '+published.error.message);return}
-  qaydaAlert('Новая версия оферты опубликована.');await loadAdminTerms();
- });
+ render();
 }
 async function loadAdminManagement(){
  adminMessage('Загружаем список администраторов…');
