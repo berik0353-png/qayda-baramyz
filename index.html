@@ -580,20 +580,49 @@ async function resolveRatingReport(reportId,action){
  await loadAdminRatingReports();
 }
 async function loadAdminJournal(){
- adminMessage('Загружаем журнал действий…');
- // Используем фактическую существующую схему admin_action_logs.
- const {data,error}=await supabaseClient.from('admin_action_logs')
-  .select('id,admin_id,admin_email,action,entity_type,entity_id,description,old_data,new_data,success,created_at')
-  .order('created_at',{ascending:false}).limit(100);
- if(error){adminMessage('Не удалось загрузить журнал: '+safeText(error.message));return}
- if(!data?.length){adminMessage('Записей пока нет. После подключения записи действий будут отображаться здесь.');return}
- const rows=data.map(x=>{
-  const oldValue=x.old_data?JSON.stringify(x.old_data):'';
-  const newValue=x.new_data?JSON.stringify(x.new_data):'';
-  const status=x.success===false?' · Ошибка':'';
-  return '<article class="card" style="margin:8px 0"><b>'+safeText(x.action||'Действие администратора')+'</b><p class="meta">'+safeText(x.admin_email||x.admin_id||'Администратор')+' · '+(x.created_at?new Date(x.created_at).toLocaleString(qaydaDateLocale()):'—')+status+'</p><p class="meta">'+safeText(x.description||'')+'</p><p class="meta">Тип объекта: '+safeText(x.entity_type||'—')+' · ID: '+safeText(x.entity_id||'—')+'</p>'+(oldValue?'<p class="meta">До: '+safeText(oldValue)+'</p>':'')+(newValue?'<p class="meta">После: '+safeText(newValue)+'</p>':'')+'</article>';
- }).join('');
- adminMessage('<h3 style="margin-top:0">Последние 100 действий</h3>'+rows);
+ let journalRows=[];
+ let journalOffset=0;
+ let journalHasMore=true;
+ let journalLoading=false;
+ const pageSize=100;
+ const renderJournal=()=>{
+  const query=($('#adminJournalSearch')?.value||'').trim().toLowerCase();
+  const filtered=journalRows.filter(x=>{
+   if(!query)return true;
+   return [x.action,x.admin_email,x.admin_id,x.entity_type,x.entity_id,x.description].some(v=>String(v||'').toLowerCase().includes(query));
+  });
+  const rows=filtered.map(x=>{
+   const oldValue=x.old_data?JSON.stringify(x.old_data):'';
+   const newValue=x.new_data?JSON.stringify(x.new_data):'';
+   const status=x.success===false?' · Ошибка':'';
+   return '<article class="card" style="margin:8px 0"><b>'+safeText(x.action||'Действие администратора')+'</b><p class="meta">'+safeText(x.admin_email||x.admin_id||'Администратор')+' · '+(x.created_at?new Date(x.created_at).toLocaleString(qaydaDateLocale()):'—')+status+'</p><p class="meta">'+safeText(x.description||'')+'</p><p class="meta">Тип объекта: '+safeText(x.entity_type||'—')+' · ID: '+safeText(x.entity_id||'—')+'</p>'+(oldValue?'<details><summary class="meta">Данные до изменения</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+safeText(oldValue)+'</pre></details>':'')+(newValue?'<details><summary class="meta">Данные после изменения</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+safeText(newValue)+'</pre></details>':'')+'</article>';
+  }).join('');
+  const root=$('#adminJournalResults');
+  if(root)root.innerHTML=rows||(journalRows.length?'По запросу ничего не найдено.':'Записей пока нет.');
+  const count=$('#adminJournalCount');
+  if(count)count.textContent='Загружено записей: '+journalRows.length+' · Найдено: '+filtered.length;
+  const more=$('#adminJournalMore');
+  if(more){more.hidden=!journalHasMore;more.disabled=journalLoading;more.textContent=journalLoading?'Загружаем…':'Загрузить ещё';}
+ };
+ adminMessage('<h3 style="margin-top:0">Журнал действий</h3><p class="meta">История изменений организаций, адресов, услуг, фотографий, оценок, жалоб, профилей, администраторов и документов.</p><input id="adminJournalSearch" type="search" placeholder="Поиск по администратору, действию, объекту или ID" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;box-sizing:border-box"><p id="adminJournalCount" class="meta">Загружаем…</p><div id="adminJournalResults"></div><button class="chip active" id="adminJournalMore">Загрузить ещё</button>');
+ $('#adminJournalSearch').oninput=renderJournal;
+ $('#adminJournalMore').onclick=loadNextJournalPage;
+ async function loadNextJournalPage(){
+  if(journalLoading||!journalHasMore)return;
+  journalLoading=true;renderJournal();
+  const {data,error}=await supabaseClient.from('admin_action_logs')
+   .select('id,admin_id,admin_email,action,entity_type,entity_id,description,old_data,new_data,success,created_at')
+   .order('created_at',{ascending:false}).order('id',{ascending:false})
+   .range(journalOffset,journalOffset+pageSize-1);
+  journalLoading=false;
+  if(error){adminMessage('Не удалось загрузить журнал: '+safeText(error.message));return}
+  const page=data||[];
+  journalRows=journalRows.concat(page);
+  journalOffset+=page.length;
+  journalHasMore=page.length===pageSize;
+  renderJournal();
+ }
+ await loadNextJournalPage();
 }
 async function loadAdminStats(){
  adminMessage('Загружаем статистику…');
