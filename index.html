@@ -3447,7 +3447,7 @@ async function loadAdminJournal(){
   const more=$('#adminJournalMore');
   if(more){more.hidden=!journalHasMore;more.disabled=journalLoading;more.textContent=journalLoading?'Загружаем…':'Загрузить ещё';}
  };
- adminMessage('<h3 style="margin-top:0">Журнал действий</h3><p class="meta">История изменений организаций, адресов, услуг, фотографий, оценок, жалоб, профилей, администраторов и документов.</p><input id="adminJournalSearch" type="search" placeholder="Поиск по администратору, действию, объекту или ID" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;box-sizing:border-box"><p id="adminJournalCount" class="meta">Загружаем…</p><div id="adminJournalResults"></div><button class="chip active" id="adminJournalMore">Загрузить ещё</button>');
+ adminMessage('<h3 style="margin-top:0">Журнал действий</h3><p class="meta">История изменений организаций, адресов, услуг, фотографий, профилей, администраторов и документов.</p><input id="adminJournalSearch" type="search" placeholder="Поиск по администратору, действию, объекту или ID" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;box-sizing:border-box"><p id="adminJournalCount" class="meta">Загружаем…</p><div id="adminJournalResults"></div><button class="chip active" id="adminJournalMore">Загрузить ещё</button>');
  $('#adminJournalSearch').oninput=renderJournal;
  $('#adminJournalMore').onclick=loadNextJournalPage;
  async function loadNextJournalPage(){
