@@ -18,6 +18,10 @@
 <button id="signUp" class="chip">Регистрация</button><button id="signIn" class="chip">Войти</button></div>
 <p id="authStatus" class="meta" aria-live="polite"></p>
 <div id="signedArea" style="display:none"><p id="signedEmail" class="meta"></p><button id="signOut" class="chip">Выйти</button>
+<div id="adminArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff">
+<h3 id="adminTitle" style="margin:0 0 8px">Панель администратора</h3>
+<p id="adminMessage" class="meta" style="margin:0"></p>
+</div>
 <form id="businessForm" style="margin-top:16px;display:grid;gap:10px">
 <h3>Добавить организацию</h3>
 <input id="bizName" required maxlength="120" placeholder="Название организации *" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">
@@ -55,7 +59,43 @@ async function authAction(kind){
  if(kind==='signup'&&!r.data.session){$('#authStatus').textContent='Аккаунт создан. Подтвердите email по письму, затем войдите.';return}
  $('#authStatus').textContent='Вход выполнен.';showAuth(r.data.session);
 }
-function showAuth(session){const yes=!!session?.user;$('#authArea').style.display=yes?'none':'flex';$('#signedArea').style.display=yes?'block':'none';if(yes)$('#signedEmail').textContent='Вы вошли как: '+session.user.email;}
+async function showAuth(session){
+ const yes=!!session?.user;
+ $('#authArea').style.display=yes?'none':'flex';
+ $('#signedArea').style.display=yes?'block':'none';
+ if(!yes){
+   $('#businessForm').style.display='grid';
+   $('#adminArea').style.display='none';
+   return;
+ }
+ $('#signedEmail').textContent='Вы вошли как: '+session.user.email+' · проверяем права доступа…';
+ $('#businessForm').style.display='none';
+ $('#adminArea').style.display='none';
+ try{
+   const {data:admin,error}=await supabaseClient
+     .from('admins')
+     .select('role')
+     .eq('user_id',session.user.id)
+     .maybeSingle();
+   if(error) throw error;
+   if(admin?.role==='super_admin'){
+     $('#adminTitle').textContent='Панель главного администратора';
+     $('#adminMessage').textContent='Вход распознан как super_admin. Здесь пока отображается подтверждение роли; инструменты управления нужно подключить отдельно.';
+     $('#adminArea').style.display='block';
+   }else if(admin?.role==='admin'){
+     $('#adminTitle').textContent='Панель администратора';
+     $('#adminMessage').textContent='Вход распознан как admin. Здесь пока отображается подтверждение роли; инструменты модерации нужно подключить отдельно.';
+     $('#adminArea').style.display='block';
+   }else{
+     $('#businessForm').style.display='grid';
+     $('#signedEmail').textContent='Вы вошли как предприниматель: '+session.user.email;
+   }
+ }catch(e){
+   $('#businessForm').style.display='grid';
+   $('#signedEmail').textContent='Вы вошли как: '+session.user.email;
+   $('#authStatus').textContent='Не удалось проверить роль администратора: '+(e.message||'ошибка доступа к admins')+'. Оставлен кабинет предпринимателя.';
+ }
+}
 async function addBusiness(ev){
   ev.preventDefault();
 
