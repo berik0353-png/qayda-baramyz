@@ -715,7 +715,7 @@ async function loadAdminTerms(){
   const get=key=>{const x=block.match(new RegExp('^'+key+':\\s*(.*)$','m'));return x?x[1].trim():''};
   return {name:get('Наименование'),id:get('ИИН\\/БИН'),address:get('Юридический адрес'),phone:get('Телефон'),email:get('Email')};
  };
- const cleanBody=body=>String(body||'').replace(/\[\[OPERATOR_DATA_START\]\][\s\S]*?\[\[OPERATOR_DATA_END\]\]/g,'').trim();
+ const cleanBody=body=>String(body||'').replace(/\[\[OPERATOR_DATA_START\]\][\s\S]*?\[\[OPERATOR_DATA_END\]\]/g,'').replace(/^Оператор платформы:\\s*\\[указать[^\\n]*\\]\\.?\\s*$/mi,'').trim();
  const withOperator=(body,o)=>{
   const values=[['Наименование',o.name],['ИИН/БИН',o.id],['Юридический адрес',o.address],['Телефон',o.phone],['Email',o.email]];
   const block=START+'\nОператор платформы:\n'+values.map(([k,v])=>k+': '+v.trim()).join('\n')+'\n'+END;
