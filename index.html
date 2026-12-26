@@ -24,6 +24,7 @@
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
 <button type="button" class="chip active" id="loadPending">Заявки на проверку</button>
 <button type="button" class="chip" id="loadDirectory">Все организации</button>
+<button type="button" class="chip" id="loadEntrepreneurs" style="display:none">Предприниматели</button>
 <button type="button" class="chip" id="loadCategories">Категории</button>
 <button type="button" class="chip" id="loadStats">Статистика</button>
 <button type="button" class="chip" id="loadPhotos">Фотографии</button>
@@ -95,6 +96,7 @@ async function showAuth(session){
    if(admin && admin.is_active===false){ $('#businessForm').style.display='none'; $('#ownerArea').style.display='none'; $('#adminArea').style.display='none'; $('#loadAdmins').style.display='none'; $('#loadJournal').style.display='none'; $('#signedEmail').textContent='Доступ администратора временно заблокирован. Обратитесь к главному администратору.'; return; }
    if(admin?.role==='super_admin'){
      setupAdminPanel();
+     $('#loadEntrepreneurs').style.display='inline-block';
      $('#adminTitle').textContent='Панель главного администратора';
      $('#adminMessage').textContent='Главный администратор. Управление доступом выполняется через защищённые функции Supabase.';
      $('#loadAdmins').style.display='inline-block';
@@ -104,6 +106,7 @@ async function showAuth(session){
      $('#ownerCabinetHeading').style.display='none';
      $('#ownerCabinetIntro').style.display='none';
    }else if(admin?.role==='admin'){
+     $('#loadEntrepreneurs').style.display='none';
      setupAdminPanel();
      $('#adminTitle').textContent='Панель администратора';
      $('#adminMessage').textContent='Обычный администратор. Доступ к управлению другими администраторами закрыт.';
@@ -183,6 +186,66 @@ async function loadAdminCategories(){
   if(reloadError){adminMessage('Категория удалена, но список не обновлён: '+safeText(reloadError.message));return}
   categories=cr||[];renderCategories();await loadAdminCategories();
  });
+}
+
+
+async function loadEntrepreneurProfiles(){
+ adminMessage('Загружаем профили предпринимателей…');
+ const {data,error}=await supabaseClient.from('entrepreneur_profiles')
+  .select('user_id,contact_name,business_form,legal_name,iin_bin,private_phone,private_email,bank_name,iban,bik,public_contact_name,public_phone,public_email,show_contact_name,show_phone,show_email,updated_at')
+  .order('updated_at',{ascending:false});
+ if(error){adminMessage('Не удалось загрузить профили: '+safeText(error.message));return}
+ const rows=(data||[]).map(p=>'<article class="card" style="margin:8px 0"><b>'+safeText(p.contact_name||p.legal_name||'Профиль без имени')+'</b><p class="meta">'+safeText(p.business_form||'Форма бизнеса не указана')+' · Обновлён: '+(p.updated_at?new Date(p.updated_at).toLocaleString('ru-RU'):'—')+'</p><button class="chip active" data-open-entrepreneur="'+p.user_id+'">Открыть профиль</button></article>').join('');
+ adminMessage('<h3>Профили предпринимателей ('+(data||[]).length+')</h3>'+(rows||'<p class="meta">Профилей пока нет.</p>'));
+ document.querySelectorAll('[data-open-entrepreneur]').forEach(btn=>btn.onclick=()=>openEntrepreneurProfile(btn.dataset.openEntrepreneur,data||[]));
+}
+function openEntrepreneurProfile(userId,rows){
+ const p=rows.find(x=>x.user_id===userId);if(!p){adminMessage('Профиль не найден.');return}
+ const field=(id,label,value,type='text')=>'<label>'+label+'</label><input id="'+id+'" type="'+type+'" value="'+safeText(value||'')+'" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">';
+ adminMessage('<button class="chip" id="backEntrepreneurs">← К профилям</button><div class="card" style="margin-top:12px"><h3>Профиль предпринимателя</h3><p class="meta">ID аккаунта: '+safeText(userId)+'</p>'+
+ field('epContact','Контактное лицо',p.contact_name)+
+ field('epForm','Форма бизнеса',p.business_form)+
+ field('epLegal','Юридическое наименование',p.legal_name)+
+ field('epIin','ИИН / БИН',p.iin_bin)+
+ field('epPrivatePhone','Личный телефон',p.private_phone,'tel')+
+ field('epPrivateEmail','Личная почта',p.private_email,'email')+
+ field('epBank','Банк',p.bank_name)+
+ field('epIban','IBAN',p.iban)+
+ field('epBik','БИК',p.bik)+
+ '<h4>Публичные контакты</h4>'+
+ field('epPublicName','Публичное имя',p.public_contact_name)+
+ field('epPublicPhone','Публичный телефон',p.public_phone,'tel')+
+ field('epPublicEmail','Публичная почта',p.public_email,'email')+
+ '<label><input type="checkbox" id="epShowName" '+(p.show_contact_name?'checked':'')+'> Показывать имя публично</label><br>'+
+ '<label><input type="checkbox" id="epShowPhone" '+(p.show_phone?'checked':'')+'> Показывать телефон публично</label><br>'+
+ '<label><input type="checkbox" id="epShowEmail" '+(p.show_email?'checked':'')+'> Показывать почту публично</label><br><br>'+
+ '<button class="chip active" id="saveEntrepreneurProfile">Сохранить профиль</button><p id="epStatus" class="meta"></p></div>');
+ $('#backEntrepreneurs').onclick=loadEntrepreneurProfiles;
+ $('#saveEntrepreneurProfile').onclick=async()=>{
+  const patch={
+   contact_name:$('#epContact').value.trim()||null,
+   business_form:$('#epForm').value.trim()||null,
+   legal_name:$('#epLegal').value.trim()||null,
+   iin_bin:$('#epIin').value.trim()||null,
+   private_phone:$('#epPrivatePhone').value.trim()||null,
+   private_email:$('#epPrivateEmail').value.trim()||null,
+   bank_name:$('#epBank').value.trim()||null,
+   iban:$('#epIban').value.trim()||null,
+   bik:$('#epBik').value.trim()||null,
+   public_contact_name:$('#epPublicName').value.trim()||null,
+   public_phone:$('#epPublicPhone').value.trim()||null,
+   public_email:$('#epPublicEmail').value.trim()||null,
+   show_contact_name:$('#epShowName').checked,
+   show_phone:$('#epShowPhone').checked,
+   show_email:$('#epShowEmail').checked,
+   updated_at:new Date().toISOString()
+  };
+  $('#saveEntrepreneurProfile').disabled=true;$('#epStatus').textContent='Сохраняем…';
+  const r=await supabaseClient.from('entrepreneur_profiles').update(patch).eq('user_id',userId);
+  if(r.error){$('#epStatus').textContent='Ошибка сохранения: '+r.error.message;$('#saveEntrepreneurProfile').disabled=false;return}
+  $('#epStatus').textContent='Профиль сохранён. Изменения записаны в журнал.';
+  Object.assign(p,patch);$('#saveEntrepreneurProfile').disabled=false;
+ };
 }
 
 async function loadAdminDirectory(){
@@ -421,6 +484,7 @@ function openOwnerBusinessEditor(id,items){
  };
 }
 function setupAdminPanel(){
+ $('#loadEntrepreneurs').onclick=loadEntrepreneurProfiles;
  $('#loadDirectory').onclick=loadAdminDirectory;
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
  $('#loadAdmins').onclick=loadAdminManagement;$('#loadJournal').onclick=loadAdminJournal;
