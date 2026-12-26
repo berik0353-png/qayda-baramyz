@@ -298,17 +298,26 @@ async function loadPending(){
 
 
 async function loadEntrepreneurProfiles(){
- adminMessage('Загружаем профили предпринимателей…');
- const {data,error}=await supabaseClient.from('entrepreneur_profiles')
-  .select('user_id,contact_name,business_form,legal_name,iin_bin,private_phone,private_email,bank_name,iban,bik,public_contact_name,public_phone,public_email,show_contact_name,show_phone,show_email,updated_at')
-  .order('updated_at',{ascending:false});
- if(error){adminMessage('Не удалось загрузить профили: '+safeText(error.message));return}
- const rows=(data||[]).map(p=>'<article class="card" style="margin:8px 0"><b>'+safeText(p.contact_name||p.legal_name||'Профиль без имени')+'</b><p class="meta">'+safeText(p.business_form||'Форма бизнеса не указана')+' · Обновлён: '+(p.updated_at?new Date(p.updated_at).toLocaleString(qaydaDateLocale()):'—')+'</p><button class="chip active" data-open-entrepreneur="'+p.user_id+'">Открыть профиль</button></article>').join('');
- adminMessage('<h3>Профили предпринимателей ('+(data||[]).length+')</h3>'+(rows||'<p class="meta">Профилей пока нет.</p>'));
- document.querySelectorAll('[data-open-entrepreneur]').forEach(btn=>btn.onclick=()=>openEntrepreneurProfile(btn.dataset.openEntrepreneur,data||[]));
+ adminMessage('Загружаем предпринимателей…');
+ const [profilesResult,businessesResult]=await Promise.all([
+  supabaseClient.from('entrepreneur_profiles')
+   .select('user_id,contact_name,business_form,legal_name,iin_bin,private_phone,private_email,bank_name,iban,bik,public_contact_name,public_phone,public_email,show_contact_name,show_phone,show_email,updated_at')
+   .order('updated_at',{ascending:false}),
+  supabaseClient.from('businesses').select('owner_id').not('owner_id','is',null)
+ ]);
+ if(profilesResult.error){adminMessage('Не удалось загрузить профили: '+safeText(profilesResult.error.message));return}
+ if(businessesResult.error){adminMessage('Не удалось загрузить предпринимателей: '+safeText(businessesResult.error.message));return}
+ const profileRows=profilesResult.data||[];
+ const byUser=new Map(profileRows.map(p=>[p.user_id,p]));
+ const ownerIds=[...new Set((businessesResult.data||[]).map(x=>x.owner_id).filter(Boolean))];
+ ownerIds.forEach(userId=>{if(!byUser.has(userId))byUser.set(userId,{user_id:userId,show_contact_name:false,show_phone:false,show_email:false})});
+ const data=[...byUser.values()].sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0));
+ const rows=data.map(p=>'<article class="card" style="margin:8px 0"><b>'+safeText(p.contact_name||p.legal_name||'Профиль ещё не заполнен')+'</b><p class="meta">'+safeText(p.business_form||'Форма бизнеса не указана')+' · '+(p.updated_at?'Обновлён: '+new Date(p.updated_at).toLocaleString(qaydaDateLocale()):'Профиль не заполнен')+'</p><button class="chip active" data-open-entrepreneur="'+p.user_id+'">Открыть профиль</button></article>').join('');
+ adminMessage('<h3>Предприниматели ('+data.length+')</h3>'+(rows||'<p class="meta">Предпринимателей с организациями пока нет.</p>'));
+ document.querySelectorAll('[data-open-entrepreneur]').forEach(btn=>btn.onclick=()=>openEntrepreneurProfile(btn.dataset.openEntrepreneur,data));
 }
 async function openEntrepreneurProfile(userId,rows){
- const p=rows.find(x=>x.user_id===userId);if(!p){adminMessage('Профиль не найден.');return}
+ const p=rows.find(x=>x.user_id===userId)||{user_id:userId,show_contact_name:false,show_phone:false,show_email:false};
  const field=(id,label,value,type='text')=>'<label>'+label+'</label><input id="'+id+'" type="'+type+'" value="'+safeText(value||'')+'" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">';
  adminMessage('<button class="chip" id="backEntrepreneurs">← К профилям</button><div class="card" style="margin-top:12px"><h3>Профиль предпринимателя</h3><p class="meta">ID аккаунта: '+safeText(userId)+'</p>'+
  field('epContact','Контактное лицо',p.contact_name)+
@@ -356,7 +365,7 @@ async function openEntrepreneurProfile(userId,rows){
    updated_at:new Date().toISOString()
   };
   $('#saveEntrepreneurProfile').disabled=true;$('#epStatus').textContent='Сохраняем…';
-  const r=await supabaseClient.from('entrepreneur_profiles').update(patch).eq('user_id',userId);
+  const r=await supabaseClient.from('entrepreneur_profiles').upsert({...patch,user_id:userId},{onConflict:'user_id'});
   if(r.error){$('#epStatus').textContent='Ошибка сохранения: '+r.error.message;$('#saveEntrepreneurProfile').disabled=false;return}
   $('#epStatus').textContent='Профиль сохранён. Изменения записаны в журнал.';
   Object.assign(p,patch);$('#saveEntrepreneurProfile').disabled=false;
