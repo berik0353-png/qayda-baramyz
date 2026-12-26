@@ -25,6 +25,7 @@
 <button type="button" class="chip active" id="loadPending">Заявки на проверку</button>
 <button type="button" class="chip" id="loadCategories">Категории</button>
 <button type="button" class="chip" id="loadStats">Статистика</button>
+<button type="button" class="chip" id="loadPhotos">Фотографии</button>
 <button type="button" class="chip" id="loadAdmins" style="display:none">Администраторы</button>
 </div>
 <div id="adminContent" class="notice">Выберите раздел управления.</div>
@@ -172,6 +173,32 @@ async function loadAdminCategories(){
   const {data:cr}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk').order('name_ru');categories=cr||[];renderCategories();await loadAdminCategories();
  });
 }
+async function loadAdminPhotos(){
+ adminMessage('Загружаем фотографии на проверку…');
+ const {data:photos,error}=await supabaseClient.from('business_photos')
+  .select('id,business_id,storage_path,status,is_primary,created_at')
+  .eq('status','pending').order('created_at',{ascending:true});
+ if(error){adminMessage('Не удалось загрузить фотографии: '+safeText(error.message));return}
+ if(!photos?.length){adminMessage('Новых фотографий на проверку нет.');return}
+ const ids=[...new Set(photos.map(p=>p.business_id).filter(Boolean))];
+ const {data:orgs,error:orgError}=await supabaseClient.from('businesses').select('id,name').in('id',ids);
+ if(orgError){adminMessage('Фотографии загружены, но не удалось получить названия организаций: '+safeText(orgError.message));return}
+ const names={};(orgs||[]).forEach(x=>names[x.id]=x.name);
+ const bucket=supabaseClient.storage.from('business-photos');
+ adminMessage(photos.map(p=>{
+  const url=bucket.getPublicUrl(p.storage_path).data.publicUrl;
+  return '<article class="card" style="margin:10px 0"><h3>'+safeText(names[p.business_id]||'Организация')+'</h3><img src="'+safeText(url)+'" alt="Фото организации" loading="lazy" style="width:100%;max-height:280px;object-fit:contain;background:#eef2f0;border-radius:12px"><p class="meta">Загружено: '+(p.created_at?new Date(p.created_at).toLocaleString('ru-RU'):'—')+(p.is_primary?' · Предлагается как главное фото':'')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-photo-approve="'+p.id+'">Одобрить</button><button class="chip" data-photo-reject="'+p.id+'">Отклонить</button></div></article>';
+ }).join(''));
+ document.querySelectorAll('[data-photo-approve]').forEach(b=>b.onclick=()=>moderatePhoto(b.dataset.photoApprove,'approved'));
+ document.querySelectorAll('[data-photo-reject]').forEach(b=>b.onclick=()=>moderatePhoto(b.dataset.photoReject,'rejected'));
+}
+async function moderatePhoto(id,status){
+ const label=status==='approved'?'одобрить':'отклонить';
+ if(!confirm('Вы действительно хотите '+label+' эту фотографию?'))return;
+ const {error}=await supabaseClient.from('business_photos').update({status}).eq('id',id).eq('status','pending');
+ if(error){alert('Не удалось изменить статус фотографии: '+error.message);return}
+ await loadAdminPhotos();
+}
 async function loadAdminStats(){
  adminMessage('Загружаем статистику…');
  const statuses=['active','pending','rejected','archived'];const counts={};
@@ -266,7 +293,7 @@ function openOwnerBusinessEditor(id,items){
  };
 }
 function setupAdminPanel(){
- $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;
+ $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
  $('#loadAdmins').onclick=loadAdminManagement;
 }
 
