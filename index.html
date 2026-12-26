@@ -3723,7 +3723,7 @@ async function loadOwnerProfileEditor(){
    show_contact_name:$('#ownerProfileShowName').checked,show_phone:$('#ownerProfileShowPhone').checked,
    show_email:$('#ownerProfileShowEmail').checked,updated_at:new Date().toISOString()
   };
-  if(payload.iin_bin&&!/^\\d{12}$/.test(payload.iin_bin)){$('#ownerProfileStatus').textContent='ИИН / БИН должен содержать 12 цифр.';return}
+  if(payload.iin_bin&&!/^\d{12}$/.test(payload.iin_bin)){$('#ownerProfileStatus').textContent='ИИН / БИН должен содержать 12 цифр.';return}
   const button=$('#saveOwnerProfile');button.disabled=true;$('#ownerProfileStatus').textContent='Сохраняем…';
   const saved=await supabaseClient.from('entrepreneur_profiles').upsert(payload,{onConflict:'user_id'});
   if(saved.error){$('#ownerProfileStatus').textContent='Не удалось сохранить данные: '+saved.error.message;button.disabled=false;return}
