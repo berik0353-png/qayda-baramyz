@@ -26,6 +26,7 @@
 <button type="button" class="chip" id="loadCategories">Категории</button>
 <button type="button" class="chip" id="loadStats">Статистика</button>
 <button type="button" class="chip" id="loadPhotos">Фотографии</button>
+<button type="button" class="chip" id="loadJournal" style="display:none">Журнал действий</button>
 <button type="button" class="chip" id="loadAdmins" style="display:none">Администраторы</button>
 </div>
 <div id="adminContent" class="notice">Выберите раздел управления.</div>
@@ -96,6 +97,7 @@ async function showAuth(session){
      $('#adminTitle').textContent='Панель главного администратора';
      $('#adminMessage').textContent='Главный администратор. Управление доступом выполняется через защищённые функции Supabase.';
      $('#loadAdmins').style.display='inline-block';
+     $('#loadJournal').style.display='inline-block';
      $('#adminArea').style.display='block';
      $('#ownerArea').style.display='none';
      $('#ownerCabinetHeading').style.display='none';
@@ -105,6 +107,7 @@ async function showAuth(session){
      $('#adminTitle').textContent='Панель администратора';
      $('#adminMessage').textContent='Обычный администратор. Доступ к управлению другими администраторами закрыт.';
      $('#loadAdmins').style.display='none';
+     $('#loadJournal').style.display='none';
      $('#adminArea').style.display='block';
      $('#ownerArea').style.display='none';
    }else{
@@ -198,6 +201,27 @@ async function moderatePhoto(id,status){
  const {error}=await supabaseClient.from('business_photos').update({status}).eq('id',id).eq('status','pending');
  if(error){alert('Не удалось изменить статус фотографии: '+error.message);return}
  await loadAdminPhotos();
+}
+async function loadAdminJournal(){
+ adminMessage('Загружаем журнал действий…');
+ const {data,error}=await supabaseClient.from('admin_action_logs')
+  .select('id,actor_user_id,action,entity_type,entity_id,details,created_at')
+  .order('created_at',{ascending:false}).limit(100);
+ if(error){adminMessage('Не удалось загрузить журнал: '+safeText(error.message)+'. Проверьте, что SQL-миграция журнала выполнена в Supabase.');return}
+ if(!data?.length){adminMessage('Записей пока нет. Новые действия будут появляться здесь после выполнения миграции и модерации.');return}
+ const actorIds=[...new Set(data.map(x=>x.actor_user_id).filter(Boolean))];
+ const {data:admins,error:adminError}=await supabaseClient.rpc('qayda_admin_list');
+ const emailById={};if(!adminError)(admins||[]).forEach(a=>emailById[a.user_id]=a.email);
+ const rows=data.map(x=>{
+  const d=x.details||{};
+  const info=x.entity_type==='business'
+   ? 'Организация: '+safeText(d.name||x.entity_id)+' · '+safeText(d.old_status||'')+' → '+safeText(d.new_status||'')
+   : x.entity_type==='business_photo'
+    ? 'Фотография организации · '+safeText(d.old_status||'')+' → '+safeText(d.new_status||'')
+    : 'Учётная запись: '+safeText(x.entity_id)+' · '+safeText(d.old_role||'')+' → '+safeText(d.new_role||'');
+  return '<article class="card" style="margin:8px 0"><b>'+safeText(x.action)+'</b><p class="meta">'+safeText(emailById[x.actor_user_id]||'Администратор')+' · '+(x.created_at?new Date(x.created_at).toLocaleString('ru-RU'):'—')+'</p><p class="meta">'+info+'</p>'+(d.reason?'<p class="meta">Причина: '+safeText(d.reason)+'</p>':'')+'</article>';
+ }).join('');
+ adminMessage('<h3 style="margin-top:0">Последние 100 действий</h3>'+rows);
 }
 async function loadAdminStats(){
  adminMessage('Загружаем статистику…');
@@ -294,7 +318,7 @@ function openOwnerBusinessEditor(id,items){
 }
 function setupAdminPanel(){
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
- $('#loadAdmins').onclick=loadAdminManagement;
+ $('#loadAdmins').onclick=loadAdminManagement;$('#loadJournal').onclick=loadAdminJournal;
 }
 
 async function addBusiness(ev){
