@@ -3493,19 +3493,25 @@ async function loadAdminPhotos(){
  async function loadNextPhotoPage(){
   if(photoLoading||!photoHasMore)return;
   photoLoading=true;renderPhotos();
-  const {data:photos,error}=await supabaseClient.from('business_photos').select('id,business_id,storage_path,status,is_primary,created_at,rejection_reason').order('created_at',{ascending:false}).order('id',{ascending:false}).range(photoOffset,photoOffset+pageSize-1);
-  if(error){photoLoading=false;adminMessage('Не удалось загрузить фотографии: '+safeText(error.message));return}
-  const page=photos||[];
-  if(page.length){
-   const ids=[...new Set(page.map(p=>p.business_id).filter(Boolean))];
-   const {data:orgs,error:orgError}=await supabaseClient.from('businesses').select('id,name').in('id',ids);
-   if(orgError){photoLoading=false;adminMessage('Не удалось получить названия организаций: '+safeText(orgError.message));return}
-   const names=Object.fromEntries((orgs||[]).map(x=>[x.id,x.name]));
-   const bucket=supabaseClient.storage.from('business-photos');
-   const signed=await Promise.all(page.map(p=>bucket.createSignedUrl(p.storage_path,600)));
-   page.forEach((p,i)=>photoRows.push({...p,business_name:names[p.business_id]||'Организация',signed_url:signed[i]?.data?.signedUrl||null}));
+  try{
+   const {data:photos,error}=await supabaseClient.from('business_photos').select('id,business_id,storage_path,status,is_primary,created_at,rejection_reason').order('created_at',{ascending:false}).order('id',{ascending:false}).range(photoOffset,photoOffset+pageSize-1);
+   if(error)throw new Error('Не удалось загрузить фотографии: '+error.message);
+   const page=photos||[];
+   if(page.length){
+    const ids=[...new Set(page.map(p=>p.business_id).filter(Boolean))];
+    const {data:orgs,error:orgError}=await supabaseClient.from('businesses').select('id,name').in('id',ids);
+    if(orgError)throw new Error('Не удалось получить названия организаций: '+orgError.message);
+    const names=Object.fromEntries((orgs||[]).map(x=>[x.id,x.name]));
+    const bucket=supabaseClient.storage.from('business-photos');
+    const signed=await Promise.all(page.map(p=>bucket.createSignedUrl(p.storage_path,600)));
+    page.forEach((p,i)=>photoRows.push({...p,business_name:names[p.business_id]||'Организация',signed_url:signed[i]?.data?.signedUrl||null}));
+   }
+   photoOffset+=page.length;photoHasMore=page.length===pageSize;
+  }catch(e){
+   adminMessage('Не удалось загрузить фотографии: '+safeText(e?.message||'неизвестная ошибка'));
+  }finally{
+   photoLoading=false;renderPhotos();
   }
-  photoOffset+=page.length;photoHasMore=page.length===pageSize;photoLoading=false;renderPhotos();
  }
  await loadNextPhotoPage();
 }
