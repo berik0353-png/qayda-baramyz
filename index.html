@@ -3532,8 +3532,12 @@ async function loadFestiveBranding(){
 }
 async function loadPublicFestiveBranding(){
  const logo=$('#festiveSiteLogo');if(!logo||!supabaseClient)return;
- const {data,error}=await supabaseClient.from('site_branding').select('festive_logo_path').eq('id',true).maybeSingle();
- if(error||!data?.festive_logo_path){logo.style.display='none';return}
+ const {data,error}=await supabaseClient.from('site_branding').select('festive_logo_path,enabled,starts_at,ends_at').eq('id',true).maybeSingle();
+ if(error||!data?.festive_logo_path||data.enabled!==true){logo.style.display='none';logo.removeAttribute('src');return}
+ const now=Date.now();
+ const startsAt=data.starts_at?new Date(data.starts_at).getTime():null;
+ const endsAt=data.ends_at?new Date(data.ends_at).getTime():null;
+ if((startsAt!==null&&(!Number.isFinite(startsAt)||now<startsAt))||(endsAt!==null&&(!Number.isFinite(endsAt)||now>=endsAt))){logo.style.display='none';logo.removeAttribute('src');return}
  const {data:pub}=supabaseClient.storage.from('site-branding').getPublicUrl(data.festive_logo_path);
  if(pub?.publicUrl){logo.src=pub.publicUrl;logo.style.display='block';}
 }
