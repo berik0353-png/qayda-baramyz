@@ -673,7 +673,6 @@ async function loadAdminStats(){
   ...statuses.map(status=>supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status',status)),
   supabaseClient.from('categories').select('id',{count:'exact',head:true}),
   supabaseClient.from('business_photos').select('id',{count:'exact',head:true}),
-  supabaseClient.from('rating_reports').select('id',{count:'exact',head:true}).eq('status','pending'),
   ...(isSuperAdmin?[
    supabaseClient.from('entrepreneur_profiles').select('user_id',{count:'exact',head:true}),
    supabaseClient.rpc('qayda_admin_list')
@@ -682,11 +681,11 @@ async function loadAdminStats(){
  const failed=requests.find(x=>x.error);
  if(failed){adminMessage('Ошибка статистики: '+safeText(failed.error.message));return}
  const counts=Object.fromEntries(statuses.map((status,i)=>[status,requests[i].count||0]));
- const catCount=requests[5].count||0,photoCount=requests[6].count||0,reportCount=requests[7].count||0;
+ const catCount=requests[5].count||0,photoCount=requests[6].count||0;
  const privilegedCards=isSuperAdmin
   ?'<article class="card"><b>Профили предпринимателей</b><h2>'+(requests[8].count||0)+'</h2></article><article class="card"><b>Администраторы</b><h2>'+((requests[9].data||[]).length)+'</h2></article>'
   :'';
- adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><div class="cards"><article class="card"><b>Активные организации</b><h2>'+counts.active+'</h2></article><article class="card"><b>Ожидают проверки</b><h2>'+counts.pending+'</h2></article><article class="card"><b>Требуют исправлений</b><h2>'+counts.needs_changes+'</h2></article><article class="card"><b>Отклонены</b><h2>'+counts.rejected+'</h2></article><article class="card"><b>В архиве</b><h2>'+counts.archived+'</h2></article><article class="card"><b>Категории</b><h2>'+catCount+'</h2></article><article class="card"><b>Фотографии</b><h2>'+photoCount+'</h2></article><article class="card"><b>Новые жалобы на оценки</b><h2>'+reportCount+'</h2></article>'+privilegedCards+'</div>');
+ adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><div class="cards"><article class="card"><b>Активные организации</b><h2>'+counts.active+'</h2></article><article class="card"><b>Ожидают проверки</b><h2>'+counts.pending+'</h2></article><article class="card"><b>Требуют исправлений</b><h2>'+counts.needs_changes+'</h2></article><article class="card"><b>Отклонены</b><h2>'+counts.rejected+'</h2></article><article class="card"><b>В архиве</b><h2>'+counts.archived+'</h2></article><article class="card"><b>Категории</b><h2>'+catCount+'</h2></article><article class="card"><b>Фотографии</b><h2>'+photoCount+'</h2></article>'+privilegedCards+'</div>');
 }
 async function loadAdminTerms(){
  adminMessage('Загружаем документы оферты…');
