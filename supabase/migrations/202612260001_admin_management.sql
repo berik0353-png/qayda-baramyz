@@ -121,3 +121,20 @@ end;
 $$;
 revoke all on function public.qayda_admin_find_user(text) from public;
 grant execute on function public.qayda_admin_find_user(text) to authenticated;
+
+-- Существующие RLS-политики проекта используют эту проверку.
+-- После обновления заблокированный администратор теряет доступ и на уровне БД.
+create or replace function public.is_qayda_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.admins a
+    where a.user_id = auth.uid()
+      and a.role in ('admin', 'super_admin')
+      and coalesce(a.is_active, true) = true
+  );
+$$;
