@@ -26,6 +26,7 @@
 <div id="adminArea" style="display:none;margin-top:16px;padding:16px;border:1px solid #e5ebe8;border-radius:14px;background:#fff">
 <h3 id="adminTitle" style="margin:0 0 8px">Панель администратора</h3>
 <p id="adminMessage" class="meta" style="margin:0 0 14px"></p>
+<div class="card" style="margin:0 0 14px;padding:12px"><b>Безопасность аккаунта</b><p class="meta">При первом входе по приглашению установите свой постоянный пароль. Главный администратор его не видит.</p><input id="adminNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Новый пароль (не менее 8 символов)" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="adminNewPasswordConfirm" type="password" minlength="8" autocomplete="new-password" placeholder="Повторите новый пароль" style="width:100%;padding:11px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><button type="button" class="chip" id="saveAdminPassword">Установить / изменить пароль</button><p id="adminPasswordStatus" class="meta"></p></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
 <button type="button" class="chip active" id="loadPending">Заявки на проверку</button>
 <button type="button" class="chip" id="loadDirectory">Все организации</button>
@@ -682,6 +683,17 @@ function openOwnerBusinessEditor(id,items){
  };
 }
 function setupAdminPanel(){
+ $('#saveAdminPassword').onclick=async()=>{
+  const password=$('#adminNewPassword').value,confirmPassword=$('#adminNewPasswordConfirm').value;
+  if(password.length<8){$('#adminPasswordStatus').textContent='Пароль должен содержать не менее 8 символов.';return}
+  if(password!==confirmPassword){$('#adminPasswordStatus').textContent='Пароли не совпадают.';return}
+  $('#saveAdminPassword').disabled=true;$('#adminPasswordStatus').textContent='Сохраняем новый пароль…';
+  const {error}=await supabaseClient.auth.updateUser({password});
+  if(error){$('#adminPasswordStatus').textContent='Не удалось изменить пароль: '+error.message;$('#saveAdminPassword').disabled=false;return}
+  $('#adminNewPassword').value='';$('#adminNewPasswordConfirm').value='';
+  $('#adminPasswordStatus').textContent='Пароль успешно установлен. Никто другой не может его просмотреть.';
+  $('#saveAdminPassword').disabled=false;
+ };
  $('#loadEntrepreneurs').onclick=loadEntrepreneurProfiles;
  $('#loadDirectory').onclick=loadAdminDirectory;
  $('#loadPending').onclick=loadPending;$('#loadCategories').onclick=loadAdminCategories;$('#loadStats').onclick=loadAdminStats;$('#loadPhotos').onclick=loadAdminPhotos;
