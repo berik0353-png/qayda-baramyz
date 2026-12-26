@@ -18,6 +18,7 @@
 <div id="signupTerms" style="display:none;margin:10px 0;padding:12px;border:1px solid #e5ebe8;border-radius:12px;background:#fff">
  <div id="signupTermsBody" class="meta"></div>
  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input id="signupTermsAccepted" type="checkbox" style="margin-top:3px"><span>Я ознакомился(лась) с действующей офертой и принимаю её условия.</span></label>
+ <button id="confirmSignupTerms" type="button" class="chip active" style="margin-top:10px">Продолжить регистрацию</button>
 </div>
 <p id="authStatus" class="meta" aria-live="polite"></p>
 <div id="signedArea" style="display:none"><p id="signedEmail" class="meta"></p><div id="consentGate" style="display:none;margin:12px 0;padding:14px;border:1px solid #e5ebe8;border-radius:12px;background:#fff"></div><button id="signOut" class="chip">Выйти</button>
@@ -674,7 +675,7 @@ async function addBusiness(ev){
   }
 }
 function setupOwner(){
- $('#signUp').onclick=async()=>{try{const t=await loadCurrentTerms();if(!t){$('#authStatus').textContent='Регистрация недоступна: оферта не опубликована.';return}$('#signupTermsBody').innerHTML='<b>'+esc(t.title)+' · версия '+esc(t.version)+'</b><details style="margin-top:8px;max-height:180px;overflow:auto"><summary>Прочитать оферту</summary><pre style="white-space:pre-wrap;font:inherit">'+esc(t.body)+'</pre></details>';$('#signupTerms').style.display='block';await authAction('signup')}catch(e){$('#authStatus').textContent='Ошибка загрузки оферты: '+e.message}};$('#signIn').onclick=()=>authAction('signin');
+ $('#signUp').onclick=async()=>{try{const t=await loadCurrentTerms();if(!t){$('#authStatus').textContent='Регистрация недоступна: оферта не опубликована.';return}$('#signupTermsBody').innerHTML='<b>'+esc(t.title)+' · версия '+esc(t.version)+'</b><details style="margin-top:8px;max-height:180px;overflow:auto"><summary>Прочитать оферту</summary><pre style="white-space:pre-wrap;font:inherit">'+esc(t.body)+'</pre></details>';$('#signupTerms').style.display='block';$('#authStatus').textContent='Прочитайте оферту, отметьте согласие и нажмите «Продолжить регистрацию».'}catch(e){$('#authStatus').textContent='Ошибка загрузки оферты: '+e.message}};$('#confirmSignupTerms').onclick=()=>authAction('signup');$('#signIn').onclick=()=>authAction('signin');
  $('#signOut').onclick=async()=>{await supabaseClient.auth.signOut();showAuth(null);$('#authStatus').textContent='Вы вышли из аккаунта.'};
  $('#businessForm').addEventListener('submit',addBusiness);
  supabaseClient.auth.getSession().then(({data:{session}})=>showAuth(session));
