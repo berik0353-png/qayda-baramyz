@@ -9,7 +9,7 @@
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><div class="brand">ШЫМКЕНТ · ҚАЗАҚСТАН</div><button type="button" id="qaydaLanguageTop" aria-label="Сменить язык интерфейса" title="Сменить язык">ҚАЗ</button><div class="hero">Қайда барамыз?</div><p class="sub">Қаладағы орындар мен қызметтер — бір жерден.</p><div class="search"><input id="q" placeholder="Мысалы: кафе, сауна, стоматология…" aria-label="Поиск"><button id="searchBtn">Найти</button></div><button type="button" id="profileBtn" aria-label="Профиль" title="Профиль" style="position:absolute;right:18px;top:18px;border:1px solid #ffffff66;background:#ffffff18;color:white;border-radius:50%;width:46px;height:46px;font-size:23px">♙</button></div></header>
+<header class="top"><div class="wrap"><img id="festiveSiteLogo" alt="Праздничный логотип Қайда барамыз?" style="display:none;max-width:150px;max-height:66px;object-fit:contain;margin:0 0 7px"><div class="brand">ШЫМКЕНТ · ҚАЗАҚСТАН</div><button type="button" id="qaydaLanguageTop" aria-label="Сменить язык интерфейса" title="Сменить язык">ҚАЗ</button><div class="hero">Қайда барамыз?</div><p class="sub">Қаладағы орындар мен қызметтер — бір жерден.</p><div class="search"><input id="q" placeholder="Мысалы: кафе, сауна, стоматология…" aria-label="Поиск"><button id="searchBtn">Найти</button></div><button type="button" id="profileBtn" aria-label="Профиль" title="Профиль" style="position:absolute;right:18px;top:18px;border:1px solid #ffffff66;background:#ffffff18;color:white;border-radius:50%;width:46px;height:46px;font-size:23px">♙</button></div></header>
 <main class="wrap"><section class="section"><h2>Категории</h2><div id="categories" class="chips"><span class="meta">Загружаем категории…</span></div></section><section class="section"><h2>Места и услуги</h2><p id="status" class="meta">Подключаемся к базе данных…</p><div id="cards" class="cards"></div></section><section id="accountModal" aria-modal="true" role="dialog" aria-labelledby="accountTitle"><div id="accountPanel"><button type="button" id="accountClose" aria-label="Закрыть">×</button><h2 id="accountTitle">Профиль · вход в кабинет</h2><p class="meta">Войдите или зарегистрируйтесь. После входа откроется ваш личный кабинет.</p><div style="background:white;border:1px solid #e5ebe8;border-radius:14px;padding:16px"><h2 id="ownerCabinetHeading" style="display:none">Кабинет предпринимателя</h2>
 <p id="ownerCabinetIntro" class="meta" style="display:none">Зарегистрируйтесь или войдите, чтобы добавить организацию. Новые карточки отправляются на проверку.</p>
 <div id="authArea" style="display:flex;gap:8px;flex-wrap:wrap">
@@ -39,6 +39,7 @@
 <button type="button" class="chip" id="loadJournal" style="display:none">Журнал действий</button>
 <button type="button" class="chip" id="loadAdmins" style="display:none">Администраторы</button>
 <button type="button" class="chip" id="loadTerms" style="display:none">Оферта</button>
+ <button type="button" class="chip" id="loadBranding" style="display:none">Праздничное оформление</button>
 </div>
 <div id="adminContent" class="notice">Выберите раздел управления.</div>
 </div>
@@ -86,7 +87,7 @@ function qaydaCategoryName(cat){return qaydaLanguage==='kk'?(cat.name_kk||cat.na
 function renderCategories(){const root=$('#categories');root.innerHTML='';const all=document.createElement('button');all.className='chip'+(selected==='all'?' active':'');all.textContent='Все';all.onclick=()=>{selected='all';renderCategories();renderBusinesses()};root.append(all);categories.forEach(c=>{const b=document.createElement('button');b.className='chip'+(selected===c.id?' active':'');b.textContent=qaydaCategoryName(c);b.onclick=()=>{selected=c.id;renderCategories();renderBusinesses()};root.append(b)})}
 function renderBusinesses(){const q=$('#q').value.trim().toLowerCase();const list=businesses.filter(b=>(selected==='all'||b.category_id===selected)&&(!q||[b.name,b.description].some(x=>(x||'').toLowerCase().includes(q))));const root=$('#cards');root.innerHTML='';if(!list.length){root.innerHTML='<div class="notice">Пока нет организаций по этому запросу. Попробуйте другую категорию или поиск.</div>';return}list.forEach(b=>{const card=document.createElement('article');card.className='catalog-card';let image='';if(b.cover_photo_path){const {data}=supabaseClient.storage.from('business-photos').getPublicUrl(b.cover_photo_path);if(data&&data.publicUrl)image=data.publicUrl}const media=document.createElement('div');media.className='catalog-media';if(image){const img=document.createElement('img');img.className='catalog-cover';img.src=image;img.alt=b.name||'Фото организации';img.loading='lazy';media.append(img)}else{const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.append(empty)}card.append(media);const title=document.createElement('h3');title.className='catalog-name';title.textContent=b.name||'';card.append(title);root.append(card)})}
 async function init(){qaydaInitLanguage();if(!window.supabase){setStatus('Не загрузилась библиотека Supabase. Проверьте интернет и откройте сайт через веб-хостинг.');$('#categories').innerHTML='<span class="meta">Ожидает подключения</span>';$('#cards').innerHTML='<div class="notice">Настройки проекта уже встроены. Для подключения откройте сайт через интернет-хостинг, а не из ZIP-архива.</div>';return}if(!window.QAYDA_CONFIG||!QAYDA_CONFIG.url||!QAYDA_CONFIG.anonKey){setStatus('Не найдены настройки подключения.');return}
-supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();try{const [cr,br]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk').order('name_ru'),supabaseClient.rpc('qayda_public_catalog')]);if(cr.error)throw cr.error;if(br.error)throw br.error;categories=cr.data||[];businesses=br.data||[];renderCategories();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name_ru;sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
+supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();loadPublicFestiveBranding();try{const [cr,br]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk').order('name_ru'),supabaseClient.rpc('qayda_public_catalog')]);if(cr.error)throw cr.error;if(br.error)throw br.error;categories=cr.data||[];businesses=br.data||[];renderCategories();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name_ru;sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
 let currentTermsDocument=null;
 async function loadCurrentTerms(){
  const {data,error}=await supabaseClient.from('terms_documents').select('version,title,body').eq('is_current',true).not('published_at','is',null).maybeSingle();
@@ -180,6 +181,7 @@ async function showAuth(session){
      $('#adminMessage').textContent='Главный администратор. Управление доступом выполняется через защищённые функции Supabase.';
      $('#loadAdmins').style.display='inline-block';
      $('#loadTerms').style.display='inline-block';
+      $('#loadBranding').style.display='inline-block';
      $('#loadJournal').style.display='inline-block';
      $('#adminArea').style.display='block';
      $('#ownerArea').style.display='none';
@@ -699,6 +701,39 @@ async function loadAdminStats(){
   ?'<article class="card"><b>Профили предпринимателей</b><h2>'+(requests[7].count||0)+'</h2></article><article class="card"><b>Администраторы</b><h2>'+((requests[8].data||[]).length)+'</h2></article>'
   :'';
  adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><div class="cards"><article class="card"><b>Активные организации</b><h2>'+counts.active+'</h2></article><article class="card"><b>Ожидают проверки</b><h2>'+counts.pending+'</h2></article><article class="card"><b>Требуют исправлений</b><h2>'+counts.needs_changes+'</h2></article><article class="card"><b>Отклонены</b><h2>'+counts.rejected+'</h2></article><article class="card"><b>В архиве</b><h2>'+counts.archived+'</h2></article><article class="card"><b>Категории</b><h2>'+catCount+'</h2></article><article class="card"><b>Фотографии</b><h2>'+photoCount+'</h2></article>'+privilegedCards+'</div>');
+}
+async function loadFestiveBranding(){
+ adminMessage('Загружаем настройки праздничного оформления…');
+ const {data,error}=await supabaseClient.from('site_branding').select('festive_logo_path,enabled,starts_at,ends_at').eq('id',true).maybeSingle();
+ if(error){adminMessage('Не удалось загрузить настройки: '+safeText(error.message));return}
+ const b=data||{};
+ const localValue=v=>{if(!v)return '';const d=new Date(v);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
+ adminMessage('<div style="display:grid;gap:10px"><h3>Праздничное оформление сайта</h3><p class="meta">Загрузите отдельный праздничный логотип. Обычный логотип вернётся автоматически после окончания периода.</p><input id="festiveLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><label><input id="festiveEnabled" type="checkbox" '+(b.enabled?'checked':'')+'> Включить праздничный логотип</label><label>Начало показа <input id="festiveStart" type="datetime-local" value="'+localValue(b.starts_at)+'" style="display:block;padding:10px;width:100%"></label><label>Окончание показа <input id="festiveEnd" type="datetime-local" value="'+localValue(b.ends_at)+'" style="display:block;padding:10px;width:100%"></label><p class="meta">'+(b.festive_logo_path?'Праздничный логотип уже загружен.':'Логотип пока не загружен.')+'</p><button class="chip active" id="saveFestiveBranding">Сохранить оформление</button><p id="festiveBrandingStatus" class="meta"></p></div>');
+ $('#saveFestiveBranding').onclick=async()=>{
+  const file=$('#festiveLogoFile').files[0],start=$('#festiveStart').value,end=$('#festiveEnd').value;
+  if(start&&end&&new Date(end)<=new Date(start)){$('#festiveBrandingStatus').textContent='Дата окончания должна быть позже даты начала.';return}
+  if(file&&file.size>5*1024*1024){$('#festiveBrandingStatus').textContent='Максимальный размер файла — 5 МБ.';return}
+  const btn=$('#saveFestiveBranding');btn.disabled=true;$('#festiveBrandingStatus').textContent='Сохраняем…';
+  try{
+   let path=b.festive_logo_path||null;
+   if(file){const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'');path='festive/'+Date.now()+'.'+ext;const up=await supabaseClient.storage.from('site-branding').upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error}
+   if($('#festiveEnabled').checked&&!path)throw new Error('Сначала загрузите праздничный логотип.');
+   const {data:{user}}=await supabaseClient.auth.getUser();
+   const save=await supabaseClient.from('site_branding').upsert({id:true,festive_logo_path:path,enabled:$('#festiveEnabled').checked,starts_at:start?new Date(start).toISOString():null,ends_at:end?new Date(end).toISOString():null,updated_at:new Date().toISOString(),updated_by:user?.id||null},{onConflict:'id'});
+   if(save.error)throw save.error;
+   $('#festiveBrandingStatus').textContent='Настройки сохранены. Праздничный логотип будет показываться в заданный период.';
+   b={festive_logo_path:path,enabled:$('#festiveEnabled').checked,starts_at:start?new Date(start).toISOString():null,ends_at:end?new Date(end).toISOString():null};
+   await loadPublicFestiveBranding();
+  }catch(e){$('#festiveBrandingStatus').textContent='Ошибка сохранения: '+e.message}
+  btn.disabled=false;
+ };
+}
+async function loadPublicFestiveBranding(){
+ const logo=$('#festiveSiteLogo');if(!logo||!supabaseClient)return;
+ const {data,error}=await supabaseClient.from('site_branding').select('festive_logo_path').eq('id',true).maybeSingle();
+ if(error||!data?.festive_logo_path){logo.style.display='none';return}
+ const {data:pub}=supabaseClient.storage.from('site-branding').getPublicUrl(data.festive_logo_path);
+ if(pub?.publicUrl){logo.src=pub.publicUrl;logo.style.display='block';}
 }
 async function loadAdminTerms(){
  adminMessage('Загружаем документы оферты…');
