@@ -2971,7 +2971,7 @@ function renderBusinesses(){
   const meta=publicFilterMeta[b.id]||{},branches=Array.isArray(b.branches)?b.branches:[];
   if(activePublicFilters.nearby){const d=qaydaBusinessDistance(b);if(d===null||d>nearbyRadius)return false}
   if(activePublicFilters.open&&!branches.some(qaydaBranchOpenNow))return false;
-  if(activePublicFilters.roundTheClock&&!branches.some(br=>(br.hours||[]).some(h=>!h.is_day_off&&h.is_24_hours)))return false;
+  if(activePublicFilters.roundTheClock&&!branches.some(br=>{const hours=Array.isArray(br.hours)?br.hours:[];return hours.length===7&&hours.every(h=>h.is_24_hours===true&&h.is_day_off!==true)}))return false;
   if(activePublicFilters.rating&&Number(publicRatings[b.id]?.average_score||0)<4)return false;
   if(activePublicFilters.promotion&&!String(meta.promotion_text||'').trim())return false;
   if(activePublicFilters.photos&&!meta.has_approved_photo)return false;
