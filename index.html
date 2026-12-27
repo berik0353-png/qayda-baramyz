@@ -3922,11 +3922,14 @@ async function loadAdminJournal(){
   const query=($('#adminJournalSearch')?.value||'').trim().toLowerCase();
   const filtered=journalRows.filter(x=>{
    if(!query)return true;
-   return [x.action,x.actor_user_id,x.entity_type,x.entity_id,JSON.stringify(x.details||{})].some(v=>String(v||'').toLowerCase().includes(query));
+   return [x.action,x.admin_email,x.admin_id,x.entity_type,x.entity_id,x.description,JSON.stringify(x.old_data||{}),JSON.stringify(x.new_data||{})].some(v=>String(v||'').toLowerCase().includes(query));
   });
   const rows=filtered.map(x=>{
-   const details=x.details&&Object.keys(x.details).length?JSON.stringify(x.details,null,2):'';
-   return '<article class="card" style="margin:8px 0"><b>'+safeText(x.action||'Действие администратора')+'</b><p class="meta">'+safeText(x.actor_user_id||'Администратор')+' · '+(x.created_at?new Date(x.created_at).toLocaleString(qaydaDateLocale()):'—')+'</p><p class="meta">Тип объекта: '+safeText(x.entity_type||'—')+' · ID: '+safeText(x.entity_id||'—')+'</p>'+(details?'<details><summary class="meta">Подробности изменения</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+safeText(details)+'</pre></details>':'')+'</article>';
+   const details={};
+   if(x.old_data&&Object.keys(x.old_data).length)details['До изменения']=x.old_data;
+   if(x.new_data&&Object.keys(x.new_data).length)details['После изменения']=x.new_data;
+   const detailsText=Object.keys(details).length?JSON.stringify(details,null,2):'';
+   return '<article class="card" style="margin:8px 0"><b>'+safeText(x.description||x.action||'Действие администратора')+'</b><p class="meta">'+safeText(x.admin_email||x.admin_id||'Администратор')+' · '+(x.created_at?new Date(x.created_at).toLocaleString(qaydaDateLocale()):'—')+'</p><p class="meta">Действие: '+safeText(x.action||'—')+' · Объект: '+safeText(x.entity_type||'—')+' · ID: '+safeText(x.entity_id||'—')+'</p>'+(x.success===false?'<p class="meta">Операция завершилась ошибкой</p>':'')+(detailsText?'<details><summary class="meta">Подробности изменения</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+safeText(detailsText)+'</pre></details>':'')+'</article>';
   }).join('');
   const root=$('#adminJournalResults');
   if(root)root.innerHTML=rows||(journalRows.length?'По запросу ничего не найдено.':'Записей пока нет.');
@@ -3935,14 +3938,14 @@ async function loadAdminJournal(){
   const more=$('#adminJournalMore');
   if(more){more.hidden=!journalHasMore;more.disabled=journalLoading;more.textContent=journalLoading?'Загружаем…':'Загрузить ещё';}
  };
- adminMessage('<h3 style="margin-top:0">Журнал действий</h3><p class="meta">Фиксируются изменения статусов организаций и фотографий, а также назначение, блокировка и снятие прав администраторов.</p><input id="adminJournalSearch" type="search" placeholder="Поиск по администратору, действию, объекту или ID" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;box-sizing:border-box"><p id="adminJournalCount" class="meta">Загружаем…</p><div id="adminJournalResults"></div><button class="chip active" id="adminJournalMore">Загрузить ещё</button>');
+ adminMessage('<h3 style="margin-top:0">Журнал действий</h3><p class="meta">Фиксируются административные изменения организаций, фотографий, филиалов, графика работы, услуг, категорий, рекламы, оферты, настроек сайта, данных предпринимателей и прав администраторов. Чувствительные реквизиты предпринимателей в журнале скрываются.</p><input id="adminJournalSearch" type="search" placeholder="Поиск по администратору, действию, объекту или ID" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;box-sizing:border-box"><p id="adminJournalCount" class="meta">Загружаем…</p><div id="adminJournalResults"></div><button class="chip active" id="adminJournalMore">Загрузить ещё</button>');
  $('#adminJournalSearch').oninput=renderJournal;
  $('#adminJournalMore').onclick=loadNextJournalPage;
  async function loadNextJournalPage(){
   if(journalLoading||!journalHasMore)return;
   journalLoading=true;renderJournal();
   const {data,error}=await supabaseClient.from('admin_action_logs')
-   .select('id,actor_user_id,action,entity_type,entity_id,details,created_at')
+   .select('id,admin_id,admin_email,action,entity_type,entity_id,description,old_data,new_data,success,created_at')
    .order('created_at',{ascending:false}).order('id',{ascending:false})
    .range(journalOffset,journalOffset+pageSize-1);
   journalLoading=false;
@@ -3955,9 +3958,6 @@ async function loadAdminJournal(){
  }
  await loadNextJournalPage();
 }
-Object.assign(QAYDA_TRANSLATIONS,{"Подробнее":["Толығырақ","Details"],"Адрес":["Мекенжай","Address"],"Адреса":["Мекенжайлар","Addresses"],"Описание":["Сипаттама","Description"],"Телефон":["Телефон","Phone"],"Построить маршрут":["Маршрут құру","Get directions"],"Закрыть":["Жабу","Close"],"Филиал ":["Филиал ","Branch "],"Организация":["Ұйым","Organization"]});
-Object.assign(QAYDA_TRANSLATIONS,{"Мои данные предпринимателя":["Кәсіпкердің жеке деректері","Entrepreneur details"],"Загружаем ваши данные…":["Деректеріңіз жүктелуде…","Loading your details…"],"Данные предпринимателя":["Кәсіпкер деректері","Entrepreneur details"],"Личные и юридические данные":["Жеке және заңды деректер","Personal and legal details"],"Форма бизнеса (ИП / ТОО)":["Кәсіпкерлік нысаны (ЖК / ЖШС)","Business type (sole proprietor / LLC)"],"Контактное лицо":["Байланыс тұлғасы","Contact person"],"Юридическое наименование":["Заңды атауы","Legal name"],"Личный телефон":["Жеке телефон","Private phone"],"Личная электронная почта":["Жеке электрондық пошта","Private email"],"Банковские реквизиты (не публикуются)":["Банк деректемелері (жарияланбайды)","Bank details (not public)"],"Публичное имя":["Жария аты","Public name"],"Публичный телефон":["Жария телефон","Public phone"],"Публичная почта":["Жария электрондық пошта","Public email"],"Показывать публичное имя":["Жария атты көрсету","Show public name"],"Показывать телефон":["Телефонды көрсету","Show phone"],"Показывать почту":["Электрондық поштаны көрсету","Show email"],"Сохранить данные":["Деректерді сақтау","Save details"],"Данные предпринимателя сохранены.":["Кәсіпкер деректері сақталды.","Entrepreneur details saved."]});
-Object.assign(QAYDA_TRANSLATIONS,{"Филиалы и адреса":["Филиалдар мен мекенжайлар","Branches and addresses"],"Услуги":["Қызметтер","Services"],"Фотографии всего":["Барлық фотосуреттер","Total photos"],"Фото ожидают проверки":["Тексеруді күткен фотолар","Photos awaiting review"],"Одобренные фото":["Мақұлданған фотолар","Approved photos"]});
 async function loadAdminOverview(){
  setAdminNav('loadAdminOverview');
  adminMessage('Загружаем рабочий стол…');
