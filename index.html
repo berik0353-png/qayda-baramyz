@@ -4356,21 +4356,22 @@ async function loadAdminHomepageAds(){
  const root=$('#adminContent');
  root.innerHTML='<p class="meta">Загружаем рекламные размещения…</p>';
  const [businessResult,adsResult]=await Promise.all([
-  supabaseClient.from('businesses').select('id,name,status').eq('status','active').order('name'),
+  supabaseClient.from('businesses').select('id,name,status,is_owner_paused').eq('status','active').order('name'),
   supabaseClient.from('homepage_ad_placements').select('id,business_id,display_order,paid_start_at,paid_end_at').order('display_order')
  ]);
  if(businessResult.error)throw businessResult.error;
  if(adsResult.error)throw adsResult.error;
  const businessesList=businessResult.data||[],ads=adsResult.data||[];
- const options=businessesList.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
+ const eligibleBusinesses=businessesList.filter(b=>!b.is_owner_paused);
+ const options=eligibleBusinesses.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
  root.innerHTML='<h3>Отдельная реклама на главном экране</h3><p class="meta">Этот раздел доступен главному и обычному администраторам. Обычная реклама в каталоге здесь не размещается.</p>'+
   '<div class="notice" style="display:grid;gap:10px"><label>Организация<select id="homepageAdBusiness" style="width:100%;padding:10px;border:1px solid #e5ebe8;border-radius:10px"><option value="">Выберите активную организацию</option>'+options+'</select></label>'+
   '<label>Оплаченный срок, дней<input id="homepageAdDays" type="number" min="1" max="365" value="7" style="width:100%;padding:10px;border:1px solid #e5ebe8;border-radius:10px"></label>'+
-  '<button type="button" class="chip active" id="homepageAdAdd" '+(businessesList.length?'':'disabled')+'>Добавить / продлить рекламу</button><p id="homepageAdStatus" class="meta" aria-live="polite"></p></div>'+
+  '<button type="button" class="chip active" id="homepageAdAdd" '+(eligibleBusinesses.length?'':'disabled')+'>Добавить / продлить рекламу</button><p id="homepageAdStatus" class="meta" aria-live="polite"></p></div>'+
   '<h3>Текущая очередь</h3><div id="homepageAdQueue"></div>';
  const queue=$('#homepageAdQueue');
  const now=Date.now();
- const active=ads.filter(a=>new Date(a.paid_start_at).getTime()<=now&&new Date(a.paid_end_at).getTime()>now);
+ const active=ads.filter(a=>new Date(a.paid_start_at).getTime()<=now&&new Date(a.paid_end_at).getTime()>now&&eligibleBusinesses.some(b=>b.id===a.business_id));
  if(!active.length)queue.innerHTML='<p class="meta">Активных размещений пока нет.</p>';
  else active.sort((a,b)=>a.display_order-b.display_order).forEach(a=>{
   const business=businessesList.find(b=>b.id===a.business_id);
