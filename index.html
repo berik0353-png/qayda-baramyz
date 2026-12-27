@@ -4151,8 +4151,12 @@ async function openOwnerBusinessEditor(id,items){
     rows.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:all,opens_at:off||all?null:opens,closes_at:off||all?null:closes,break_start:null,break_end:null});
    }
    const button=$('#saveOwnerWorkingHours');button.disabled=true;$('#ownerHoursStatus').textContent='Сохраняем график…';
-   const r=await supabaseClient.from('branch_working_hours').upsert(rows,{onConflict:'branch_id,day_of_week'});
-   $('#ownerHoursStatus').textContent=r.error?'Ошибка сохранения: '+r.error.message:'График работы сохранён.';button.disabled=false;
+   try{
+    const r=await supabaseClient.from('branch_working_hours').upsert(rows,{onConflict:'branch_id,day_of_week'});
+    $('#ownerHoursStatus').textContent=r.error?'Ошибка сохранения: '+r.error.message:'График работы сохранён.';
+   }catch(e){
+    $('#ownerHoursStatus').textContent='Неожиданная ошибка: '+(e?.message||'проверьте соединение и повторите попытку.');
+   }finally{button.disabled=false}
   };
  }
  $('#ownerAddService').onclick=async()=>{
@@ -4160,9 +4164,13 @@ async function openOwnerBusinessEditor(id,items){
   if(!name){$('#ownerServiceStatus').textContent='Введите название услуги.';return}
   if(price!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){$('#ownerServiceStatus').textContent='Цена должна быть числом не меньше нуля.';return}
   const button=$('#ownerAddService');button.disabled=true;
-  const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:description||null});
-  if(r.error){$('#ownerServiceStatus').textContent='Не удалось добавить услугу: '+r.error.message;button.disabled=false;return}
-  await refreshOwnerBusinessEditor(id);
+   try{
+    const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:description||null});
+    if(r.error){$('#ownerServiceStatus').textContent='Не удалось добавить услугу: '+r.error.message;return}
+    await refreshOwnerBusinessEditor(id);
+   }catch(e){
+    $('#ownerServiceStatus').textContent='Неожиданная ошибка: '+(e?.message||'проверьте соединение и повторите попытку.');
+   }finally{button.disabled=false}
  };
  root.querySelectorAll('[data-owner-service-edit]').forEach(btn=>btn.onclick=async()=>{
   const x=services.find(v=>v.id===btn.dataset.ownerServiceEdit);if(!x)return;
