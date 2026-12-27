@@ -3626,9 +3626,13 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    const x=(b.branches||[]).find(v=>v.id===btn.dataset.editExtraBranch);if(!x)return;
    const address=qaydaPrompt('Адрес филиала',x.address||'');if(address===null)return;
    const phone=qaydaPrompt('Телефон филиала',x.phone||'');if(phone===null)return;
+   const latText=qaydaPrompt('Широта филиала (необязательно)',x.latitude??'');if(latText===null)return;
+   const lonText=qaydaPrompt('Долгота филиала (необязательно)',x.longitude??'');if(lonText===null)return;
+   const latitude=latText.trim()===''?null:Number(latText),longitude=lonText.trim()===''?null:Number(lonText);
    if(!address.trim()){qaydaAlert('Адрес не может быть пустым.');return}
+   if((latText.trim()!==''&&!Number.isFinite(latitude))||(lonText.trim()!==''&&!Number.isFinite(longitude))||(latitude!==null&&(latitude< -90||latitude>90))||(longitude!==null&&(longitude< -180||longitude>180))||((latitude===null)!==(longitude===null))){qaydaAlert('Введите обе координаты корректно или оставьте оба поля пустыми.');return}
    try{
-    const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id).select('id').maybeSingle();
+    const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null,latitude,longitude}).eq('id',x.id).select('id').maybeSingle();
     if(r.error||!r.data){qaydaAlert('Не удалось изменить филиал: '+(r.error?.message||'Филиал не найден или уже удалён.'));return}
     await openAdminBusinessEditor(id,ownerId,returnTo);
    }catch(e){qaydaAlert('Неожиданная ошибка изменения филиала: '+(e?.message||'попробуйте ещё раз.'))}
@@ -4338,9 +4342,13 @@ async function openOwnerBusinessEditor(id,items){
   const x=branches.find(v=>v.id===btn.dataset.ownerBranchEdit);if(!x)return;
   const address=qaydaPrompt('Адрес филиала',x.address||'');if(address===null)return;
   const phone=qaydaPrompt('Телефон филиала',x.phone||'');if(phone===null)return;
+  const latText=qaydaPrompt('Широта филиала (необязательно)',x.latitude??'');if(latText===null)return;
+  const lonText=qaydaPrompt('Долгота филиала (необязательно)',x.longitude??'');if(lonText===null)return;
+  const latitude=latText.trim()===''?null:Number(latText),longitude=lonText.trim()===''?null:Number(lonText);
   if(!address.trim()){qaydaAlert('Адрес не может быть пустым.');return}
+  if((latText.trim()!==''&&!Number.isFinite(latitude))||(lonText.trim()!==''&&!Number.isFinite(longitude))||(latitude!==null&&(latitude< -90||latitude>90))||(longitude!==null&&(longitude< -180||longitude>180))||((latitude===null)!==(longitude===null))){qaydaAlert('Введите обе координаты корректно или оставьте оба поля пустыми.');return}
   try{
-   const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id);
+   const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null,latitude,longitude}).eq('id',x.id);
    if(r.error){qaydaAlert('Не удалось изменить филиал: '+r.error.message);return}
    await refreshOwnerBusinessEditor(id);
   }catch(e){qaydaAlert('Неожиданная ошибка изменения филиала: '+(e?.message||'проверьте соединение.'))}
