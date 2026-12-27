@@ -3915,17 +3915,37 @@ async function loadFestiveBranding(){
   if(start&&end&&new Date(end)<=new Date(start)){$('#festiveBrandingStatus').textContent='Дата окончания должна быть позже даты начала.';return}
   if(file&&file.size>5*1024*1024){$('#festiveBrandingStatus').textContent='Максимальный размер файла — 5 МБ.';return}
   const btn=$('#saveFestiveBranding');btn.disabled=true;$('#festiveBrandingStatus').textContent='Сохраняем…';
+  let uploadedPath=null;
   try{
    let path=b.festive_logo_path||null;
-   if(file){const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'');path='festive/'+Date.now()+'.'+ext;const up=await supabaseClient.storage.from('site-branding').upload(path,file,{contentType:file.type,upsert:false});if(up.error)throw up.error}
+   if(file){
+    const allowedTypes={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/svg+xml':'svg'};
+    const ext=allowedTypes[file.type];
+    if(!ext)throw new Error('Поддерживаются только PNG, JPEG, WEBP и SVG.');
+    path='festive/'+Date.now()+'_'+Math.random().toString(36).slice(2,10)+'.'+ext;
+    const up=await supabaseClient.storage.from('site-branding').upload(path,file,{contentType:file.type,upsert:false});
+    if(up.error)throw up.error;
+    uploadedPath=path;
+   }
    if($('#festiveEnabled').checked&&!path)throw new Error('Сначала загрузите праздничный логотип.');
    const {data:{user}}=await supabaseClient.auth.getUser();
-   const save=await supabaseClient.from('site_branding').upsert({id:true,festive_logo_path:path,enabled:$('#festiveEnabled').checked,starts_at:start?new Date(start).toISOString():null,ends_at:end?new Date(end).toISOString():null,updated_at:new Date().toISOString(),updated_by:user?.id||null},{onConflict:'id'});
+   const startsAt=start?new Date(start).toISOString():null;
+   const endsAt=end?new Date(end).toISOString():null;
+   const save=await supabaseClient.from('site_branding').upsert({id:true,festive_logo_path:path,enabled:$('#festiveEnabled').checked,starts_at:startsAt,ends_at:endsAt,updated_at:new Date().toISOString(),updated_by:user?.id||null},{onConflict:'id'});
    if(save.error)throw save.error;
    $('#festiveBrandingStatus').textContent='Настройки сохранены. Праздничный логотип будет показываться в заданный период.';
-   b={festive_logo_path:path,enabled:$('#festiveEnabled').checked,starts_at:start?new Date(start).toISOString():null,ends_at:end?new Date(end).toISOString():null};
+   const previousPath=b.festive_logo_path||null;
+   b={festive_logo_path:path,enabled:$('#festiveEnabled').checked,starts_at:startsAt,ends_at:endsAt};
+   uploadedPath=null;
+   if(previousPath&&previousPath!==path&&previousPath.startsWith('festive/')){
+    const removed=await supabaseClient.storage.from('site-branding').remove([previousPath]);
+    if(removed.error)$('#festiveBrandingStatus').textContent+=' Старый файл не удалось удалить из хранилища: '+removed.error.message;
+   }
    await loadPublicFestiveBranding();
-  }catch(e){$('#festiveBrandingStatus').textContent='Ошибка сохранения: '+e.message}
+  }catch(e){
+   if(uploadedPath){const cleanup=await supabaseClient.storage.from('site-branding').remove([uploadedPath]);if(cleanup.error)console.error('Festive logo cleanup failed',cleanup.error)}
+   $('#festiveBrandingStatus').textContent='Ошибка сохранения: '+(e?.message||'неизвестная ошибка');
+  }
   btn.disabled=false;
  };
 }
