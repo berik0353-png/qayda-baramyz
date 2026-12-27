@@ -69,7 +69,7 @@ window.QAYDA_CONFIG = {
 
 </script>
 <script>
-const $=s=>document.querySelector(s);let supabaseClient=null,categories=[],businesses=[],selected='all';
+const $=s=>document.querySelector(s);let supabaseClient=null,categories=[],businesses=[],selected='all',publicRatings={};
 const QAYDA_TRANSLATIONS={
   "Поиск по названию, адресу или телефону": [
     "Атауы, мекенжайы немесе телефоны бойынша іздеу",
@@ -2814,9 +2814,9 @@ function openPublicBusiness(b){
  if(!modal||!root)return;
  const branches=Array.isArray(b.branches)?b.branches:[];
  const addresses=branches.map((br,i)=>{
-  const address=[br.city||'Шымкент',br.address].filter(Boolean).join(', ');
+  const address=[br.city||'Шымкент',br.address].filter(Boolean).join(', ');const branchPhone=String(br.phone||'').trim(),branchPhoneHref=branchPhone.replace(/[^0-9+]/g,'');
   const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address+', Казахстан');
-  return '<article class="notice" style="margin:8px 0"><b>'+(branches.length>1?'Филиал '+(i+1):'Адрес')+'</b><p>'+safeText(address||'Адрес не указан')+'</p>'+(address?'<a class="phone" href="'+maps+'" target="_blank" rel="noopener noreferrer">Построить маршрут</a>':'')+'</article>';
+  return '<article class="notice" style="margin:8px 0"><b>'+(branches.length>1?'Филиал '+(i+1):'Адрес')+'</b><p>'+safeText(address||'Адрес не указан')+'</p>'+(branchPhone?'<p><b>Телефон филиала:</b> <a class="phone" href="tel:'+safeText(branchPhoneHref)+'">'+safeText(branchPhone)+'</a></p>':'')+(address?'<a class="phone" href="'+maps+'" target="_blank" rel="noopener noreferrer">Построить маршрут</a>':'')+'</article>';
  }).join('');
  const phone=String(b.phone||'').trim(),phoneHref=phone.replace(/[^0-9+]/g,'');
  const category=categories.find(x=>x.id===b.category_id);
@@ -2846,6 +2846,7 @@ function renderBusinesses(){
   }else{const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.append(empty)}
   card.append(media);
   const title=document.createElement('h3');title.className='catalog-name';title.textContent=b.name||'';card.append(title);
+  const rating=publicRatings[b.id];if(rating){const score=document.createElement('p');score.className='meta';score.style.padding='0 8px';score.textContent='★ '+Number(rating.average_score).toFixed(1)+' · '+rating.rating_count+' оценок за 90 дней';card.append(score)}
   const first=(b.branches||[])[0];
   if(first?.address){const address=document.createElement('p');address.className='meta';address.style.padding='0 8px 8px';address.textContent=first.address;card.append(address)}
   card.addEventListener('click',()=>openPublicBusiness(b));
@@ -2885,7 +2886,7 @@ async function init(){Object.assign(QAYDA_TRANSLATIONS,{
  "Фото загружено и отправлено на проверку.":["Фото жүктеліп, тексеруге жіберілді.","Photo uploaded and submitted for review.","Фото загружено и отправлено на проверку."]
 });
 qaydaInitLanguage();if(!window.supabase){setStatus('Не загрузилась библиотека Supabase. Проверьте интернет и откройте сайт через веб-хостинг.');$('#categories').innerHTML='<span class="meta">Ожидает подключения</span>';$('#cards').innerHTML='<div class="notice">Настройки проекта уже встроены. Для подключения откройте сайт через интернет-хостинг, а не из ZIP-архива.</div>';return}if(!window.QAYDA_CONFIG||!QAYDA_CONFIG.url||!QAYDA_CONFIG.anonKey){setStatus('Не найдены настройки подключения.');return}
-supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();loadPublicFestiveBranding();try{const [cr,br]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en').order('name_ru'),supabaseClient.rpc('qayda_public_catalog')]);if(cr.error)throw cr.error;if(br.error)throw br.error;categories=cr.data||[];businesses=br.data||[];renderCategories();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=qaydaCategoryName(c);sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
+supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();loadPublicFestiveBranding();try{const [cr,br]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en').order('name_ru'),supabaseClient.rpc('qayda_public_catalog')]);if(cr.error)throw cr.error;if(br.error)throw br.error;categories=cr.data||[];businesses=br.data||[];publicRatings={};if(businesses.length){const rr=await supabaseClient.rpc('qayda_public_rating_summary',{p_business_ids:businesses.map(x=>x.id)});if(!rr.error)(rr.data||[]).forEach(x=>publicRatings[x.business_id]=x)}renderCategories();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=qaydaCategoryName(c);sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
 let currentTermsDocument=null;
 function qaydaTermsDisplayBody(body){return String(body||'').replace(/\[\[OPERATOR_DATA_START\]\]/g,'').replace(/\[\[OPERATOR_DATA_END\]\]/g,'').trim()}
 async function loadCurrentTerms(){
