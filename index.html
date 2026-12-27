@@ -3498,6 +3498,8 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
  '<label>Описание</label><textarea id="admBizDescription" maxlength="1500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b?.description||'')+'</textarea>'+
  '<label>Телефон организации</label><input id="admBizPhone" value="'+safeText(b?.phone||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
  '<label>Адрес филиала *</label><input id="admBizAddress" maxlength="250" value="'+safeText(branch?.address||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Широта филиала (необязательно)</label><input id="admBizLatitude" type="number" step="any" min="-90" max="90" value="'+safeText(branch?.latitude??'')+'" placeholder="Например, 42.3154" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Долгота филиала (необязательно)</label><input id="admBizLongitude" type="number" step="any" min="-180" max="180" value="'+safeText(branch?.longitude??'')+'" placeholder="Например, 69.5869" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
  '<label>Статус</label><select id="admBizStatus" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+['pending','active','needs_changes','rejected','archived'].map(s=>'<option value="'+s+'" '+((b?.status||'pending')===s?'selected':'')+'>'+safeText(qaydaStatusLabel(s))+'</option>').join('')+'</select>'+
  '<label>Акция / специальное предложение</label><textarea id="admBizPromotion" maxlength="500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b?.promotion_text||'')+'</textarea>'+
  '<button class="chip active" id="saveAdminBusiness">Сохранить карточку</button><p id="admSaveStatus" class="meta"></p></div>'+
@@ -3538,7 +3540,9 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    if(r.error){$('#admSaveStatus').textContent='Ошибка создания: '+r.error.message;$('#saveAdminBusiness').disabled=false;return}
    businessId=r.data.id;
   }
-  const branchPatch={business_id:businessId,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:$('#admBizPhone').value.trim()||null};
+  const latRaw=$('#admBizLatitude').value.trim(),lonRaw=$('#admBizLongitude').value.trim(),latitude=latRaw===''?null:Number(latRaw),longitude=lonRaw===''?null:Number(lonRaw);
+  if((latRaw!==''&&!Number.isFinite(latitude))||(lonRaw!==''&&!Number.isFinite(longitude))||(latitude!==null&&(latitude< -90||latitude>90))||(longitude!==null&&(longitude< -180||longitude>180))||((latitude===null)!==(longitude===null))){$('#admSaveStatus').textContent='Укажите обе координаты корректно или оставьте оба поля пустыми.';saveButton.disabled=false;return}
+  const branchPatch={business_id:businessId,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:$('#admBizPhone').value.trim()||null,latitude,longitude};
   const brResult=branch?await supabaseClient.from('branches').update(branchPatch).eq('id',branch.id).select('id').maybeSingle():await supabaseClient.from('branches').insert(branchPatch).select('id').maybeSingle();
   if(brResult.error||!brResult.data){
    const branchError=brResult.error?.message||'Филиал не найден или больше не доступен для изменения.';
@@ -4291,6 +4295,8 @@ async function openOwnerBusinessEditor(id,items){
  '<label>Описание</label><textarea id="ownDescription" maxlength="1500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b.description||'')+'</textarea>'+
  '<label>Телефон организации</label><input id="ownPhone" value="'+safeText(b.phone||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
  '<label>Основной адрес</label><input id="ownAddress" maxlength="250" value="'+safeText(primary?.address||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Широта основного филиала (необязательно)</label><input id="ownLatitude" type="number" step="any" min="-90" max="90" value="'+safeText(primary?.latitude??'')+'" placeholder="Например, 42.3154" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
+ '<label>Долгота основного филиала (необязательно)</label><input id="ownLongitude" type="number" step="any" min="-180" max="180" value="'+safeText(primary?.longitude??'')+'" placeholder="Например, 69.5869" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
  '<label>Акция / специальное предложение</label><textarea id="ownPromotion" maxlength="500" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+safeText(b.promotion_text||'')+'</textarea>'+
  '<p class="meta">Статус карточки: '+safeText(qaydaStatusLabel(b.status))+'. Решение о публикации принимает администратор.</p><button class="chip active" id="saveOwnerBusiness">Сохранить изменения</button> <button class="chip" id="cancelOwnerEdit">Закрыть</button><p id="ownerEditStatus" class="meta" aria-live="polite"></p></div>'+
  '<div class="card" style="margin-top:12px"><h3>Филиалы и дополнительные адреса</h3><div id="ownerBranches">'+branchHtml+'</div><input id="ownerNewBranchAddress" maxlength="250" placeholder="Адрес нового филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><input id="ownerNewBranchPhone" placeholder="Телефон филиала" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0"><button class="chip active" id="ownerAddBranch">Добавить филиал</button><p id="ownerBranchStatus" class="meta"></p></div>'+
@@ -4305,9 +4311,11 @@ async function openOwnerBusinessEditor(id,items){
   try{
    const upd=await supabaseClient.from('businesses').update({name,description:description||null,phone:phone||null,promotion_text:$('#ownPromotion').value.trim()||null}).eq('id',id);
    if(upd.error){$('#ownerEditStatus').textContent='Ошибка сохранения: '+upd.error.message;return}
+   const latRaw=$('#ownLatitude').value.trim(),lonRaw=$('#ownLongitude').value.trim(),latitude=latRaw===''?null:Number(latRaw),longitude=lonRaw===''?null:Number(lonRaw);
+   if((latRaw!==''&&!Number.isFinite(latitude))||(lonRaw!==''&&!Number.isFinite(longitude))||(latitude!==null&&(latitude< -90||latitude>90))||(longitude!==null&&(longitude< -180||longitude>180))||((latitude===null)!==(longitude===null))){$('#ownerEditStatus').textContent='Укажите обе координаты корректно или оставьте оба поля пустыми.';return}
    let brResult;
-   if(primary)brResult=await supabaseClient.from('branches').update({address,phone:phone||null}).eq('id',primary.id);
-   else brResult=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null});
+   if(primary)brResult=await supabaseClient.from('branches').update({address,phone:phone||null,latitude,longitude}).eq('id',primary.id);
+   else brResult=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null,latitude,longitude});
    if(brResult.error){$('#ownerEditStatus').textContent='Основные данные сохранены, но адрес не обновлён: '+brResult.error.message;return}
    $('#ownerEditStatus').textContent='Изменения сохранены.';await loadOwnerBusinesses();
   }catch(e){
