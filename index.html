@@ -4141,9 +4141,21 @@ async function loadOwnerBusinesses(){
   const paused=Boolean(b.is_owner_paused);
   const visibility=b.status==='active'?(paused?'Показ в каталоге приостановлен':'Показывается в каталоге'):'';
   const toggle=b.status==='active'?'<button type="button" class="chip" data-owner-pause="'+b.id+'" data-paused="'+paused+'">'+(paused?'Возобновить показ':'Временно скрыть из каталога')+'</button>':'';
-  return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText(first?.address||'Адрес не указан')+'</p>'+(visibility?'<p class="meta">'+safeText(visibility)+'</p>':'')+(reason?'<p class="meta"><b>Комментарий администратора:</b> '+safeText(reason)+'</p>':'')+(b.reviewed_at?'<p class="meta">Последнее решение: '+new Date(b.reviewed_at).toLocaleString(qaydaDateLocale())+'</p>':'')+'<button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button> '+toggle+'</article>';
+  const resubmit=b.status==='needs_changes'?'<button type="button" class="chip active" data-owner-resubmit="'+b.id+'">Отправить исправленную карточку на проверку</button>':'';
+  return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText(first?.address||'Адрес не указан')+'</p>'+(visibility?'<p class="meta">'+safeText(visibility)+'</p>':'')+(reason?'<p class="meta"><b>Комментарий администратора:</b> '+safeText(reason)+'</p>':'')+(b.reviewed_at?'<p class="meta">Последнее решение: '+new Date(b.reviewed_at).toLocaleString(qaydaDateLocale())+'</p>':'')+'<button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button> '+toggle+' '+resubmit+'</article>';
  }).join('');
  root.querySelectorAll('[data-owner-edit]').forEach(btn=>btn.onclick=()=>openOwnerBusinessEditor(btn.dataset.ownerEdit,data));
+ root.querySelectorAll('[data-owner-resubmit]').forEach(btn=>btn.onclick=async()=>{
+  if(!qaydaConfirm('Отправить исправленную карточку администратору на повторную проверку?'))return;
+  btn.disabled=true;
+  try{
+   const result=await supabaseClient.rpc('owner_resubmit_business_for_review',{p_business_id:btn.dataset.ownerResubmit});
+   if(result.error){qaydaAlert('Не удалось отправить карточку: '+result.error.message);return}
+   qaydaAlert('Карточка повторно отправлена на проверку.');
+   await loadOwnerBusinesses();
+  }catch(e){qaydaAlert('Ошибка повторной отправки: '+(e?.message||'проверьте соединение.'))}
+  finally{btn.disabled=false}
+ });
  root.querySelectorAll('[data-owner-pause]').forEach(btn=>btn.onclick=async()=>{
   const paused=btn.dataset.paused==='true',nextPaused=!paused;
   btn.disabled=true;
