@@ -2936,7 +2936,7 @@ function renderBusinesses(){
   const title=document.createElement('h3');title.className='catalog-name';title.dataset.noTranslate='true';title.textContent=b.name||'';card.append(title);
   const rating=publicRatings[b.id];if(rating){const score=document.createElement('p');score.className='meta';score.style.padding='0 8px';score.textContent='★ '+Number(rating.average_score).toFixed(1)+' · '+rating.rating_count+' оценок за 90 дней';card.append(score)}
   const first=(b.branches||[])[0];
-  if(first?.address){const address=document.createElement('p');address.className='meta';address.style.padding='0 8px 8px';address.textContent=first.address;card.append(address)}
+  if(first?.address){const address=document.createElement('p');address.className='meta';address.style.padding='0 8px 8px';address.dataset.noTranslate='true';address.textContent=first.address;card.append(address)}
   card.addEventListener('click',()=>openPublicBusiness(b));
   card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPublicBusiness(b)}});
   root.append(card);
