@@ -4253,72 +4253,7 @@ async function openOwnerBusinessEditor(id,items){
    await refreshOwnerBusinessEditor(id);
   }catch(e){qaydaAlert('Неожиданная ошибка удаления филиала: '+(e?.message||'проверьте соединение.'))}
  });
- if(branches.length){
-  const dayNames=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
-  const loadHours=async()=>{
-   const branchId=$('#ownerHoursBranch').value;$('#ownerWorkingHours').textContent='Загружаем график…';
-   const r=await supabaseClient.from('branch_working_hours').select('day_of_week,is_day_off,is_24_hours,opens_at,closes_at,break_start,break_end').eq('branch_id',branchId).order('day_of_week');
-   if(r.error){$('#ownerWorkingHours').textContent='Не удалось загрузить график: '+r.error.message;return}
-   const map=Object.fromEntries((r.data||[]).map(x=>[x.day_of_week,x]));
-   $('#ownerWorkingHours').innerHTML=dayNames.map((day,i)=>{const d=(i+1)%7,h=map[d]||{};return '<div class="notice" style="margin:6px 0;padding:9px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label><input type="checkbox" data-owner-hours-off="'+d+'" '+(h.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-owner-hours-24="'+d+'" '+(h.is_24_hours?'checked':'')+'> 24/7</label><input type="time" data-owner-hours-open="'+d+'" value="'+safeText((h.opens_at||'09:00').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" data-owner-hours-close="'+d+'" value="'+safeText((h.closes_at||'18:00').slice(0,5))+'" style="padding:7px;width:110px"><span>Перерыв:</span><input type="time" aria-label="Перерыв с" title="Перерыв с" data-owner-hours-break-open="'+d+'" value="'+safeText((h.break_start||'').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" aria-label="Перерыв до" title="Перерыв до" data-owner-hours-break-close="'+d+'" value="'+safeText((h.break_end||'').slice(0,5))+'" style="padding:7px;width:110px"></div></div>'}).join('');
-   document.querySelectorAll('[data-owner-hours-off]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-owner-hours-24="'+el.dataset.ownerHoursOff+'"]').checked=false});
-   document.querySelectorAll('[data-owner-hours-24]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-owner-hours-off="'+el.dataset.ownerHours24+'"]').checked=false});
-  };
-  $('#ownerHoursBranch').onchange=loadHours;await loadHours();
-  $('#saveOwnerWorkingHours').onclick=async()=>{
-   const branchId=$('#ownerHoursBranch').value,rows=[];
-   for(const d of [1,2,3,4,5,6,0]){
-    const off=document.querySelector('[data-owner-hours-off="'+d+'"]').checked,all=document.querySelector('[data-owner-hours-24="'+d+'"]').checked;
-    const opens=document.querySelector('[data-owner-hours-open="'+d+'"]').value,closes=document.querySelector('[data-owner-hours-close="'+d+'"]').value,breakStart=document.querySelector('[data-owner-hours-break-open="'+d+'"]').value,breakEnd=document.querySelector('[data-owner-hours-break-close="'+d+'"]').value;
-    if(off&&all){$('#ownerHoursStatus').textContent='Нельзя одновременно выбрать выходной и режим 24/7.';return}
-    if(!off&&!all&&(!opens||!closes||opens===closes)){$('#ownerHoursStatus').textContent='Укажите корректное время открытия и закрытия.';return}
-    if((breakStart&&!breakEnd)||(!breakStart&&breakEnd)){ $('#ownerHoursStatus').textContent='Укажите оба времени перерыва или оставьте оба поля пустыми.';return}
-    if(breakStart&&(!opens||!closes||breakStart>=breakEnd||breakStart<opens||breakEnd>closes)){ $('#ownerHoursStatus').textContent='Перерыв должен полностью находиться внутри рабочего времени.';return}
-    if((off||all)&&(breakStart||breakEnd)){ $('#ownerHoursStatus').textContent='Для выходного дня или режима 24/7 не указывайте перерыв.';return}
-    rows.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:all,opens_at:off||all?null:opens,closes_at:off||all?null:closes,break_start:breakStart||null,break_end:breakEnd||null});
-   }
-   const button=$('#saveOwnerWorkingHours');button.disabled=true;$('#ownerHoursStatus').textContent='Сохраняем график…';
-   try{
-    const r=await supabaseClient.from('branch_working_hours').upsert(rows,{onConflict:'branch_id,day_of_week'});
-    $('#ownerHoursStatus').textContent=r.error?'Ошибка сохранения: '+r.error.message:'График работы сохранён.';
-   }catch(e){
-    $('#ownerHoursStatus').textContent='Неожиданная ошибка: '+(e?.message||'проверьте соединение и повторите попытку.');
-   }finally{button.disabled=false}
-  };
- }
- $('#ownerAddService').onclick=async()=>{
-  const name=$('#ownerServiceName').value.trim(),price=$('#ownerServicePrice').value,description=$('#ownerServiceDescription').value.trim();
-  if(!name){$('#ownerServiceStatus').textContent='Введите название услуги.';return}
-  if(price!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){$('#ownerServiceStatus').textContent='Цена должна быть числом не меньше нуля.';return}
-  const button=$('#ownerAddService');button.disabled=true;
-   try{
-    const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:description||null});
-    if(r.error){$('#ownerServiceStatus').textContent='Не удалось добавить услугу: '+r.error.message;return}
-    await refreshOwnerBusinessEditor(id);
-   }catch(e){
-    $('#ownerServiceStatus').textContent='Неожиданная ошибка: '+(e?.message||'проверьте соединение и повторите попытку.');
-   }finally{button.disabled=false}
- };
- root.querySelectorAll('[data-owner-service-edit]').forEach(btn=>btn.onclick=async()=>{
-  const x=services.find(v=>v.id===btn.dataset.ownerServiceEdit);if(!x)return;
-  const name=qaydaPrompt('Название услуги или товара',x.name||'');if(name===null)return;
-  const price=qaydaPrompt('Цена (пусто — не указана)',x.price??'');if(price===null)return;
-  const description=qaydaPrompt('Описание',x.description||'');if(description===null)return;
-  if(!name.trim()||(price.trim()!==''&&(!Number.isFinite(Number(price))||Number(price)<0))){qaydaAlert('Проверьте название и цену.');return}
-  try{
-   const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',x.id);
-   if(r.error){qaydaAlert('Не удалось изменить услугу: '+r.error.message);return}
-   await refreshOwnerBusinessEditor(id);
-  }catch(e){qaydaAlert('Неожиданная ошибка изменения услуги: '+(e?.message||'проверьте соединение.'))}
- });
- root.querySelectorAll('[data-owner-service-delete]').forEach(btn=>btn.onclick=async()=>{
-  if(!qaydaConfirm('Удалить эту услугу или товар?'))return;
-  try{
-   const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.ownerServiceDelete);
-   if(r.error){qaydaAlert('Не удалось удалить услугу: '+r.error.message);return}
-   await refreshOwnerBusinessEditor(id);
-  }catch(e){qaydaAlert('Неожиданная ошибка удаления услуги: '+(e?.message||'проверьте соединение.'))}
- });
+
  async function loadOwnerWorkingHours(branchId){
  const host=$('#ownerWorkingHours');if(!host)return;
  host.textContent='Загружаем график…';
@@ -4327,7 +4262,7 @@ async function openOwnerBusinessEditor(id,items){
  const days=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
  const rows=new Map((data||[]).map(x=>[Number(x.day_of_week),x]));
  const time=v=>String(v||'').slice(0,5);
- host.innerHTML=days.map((day,i)=>{const x=rows.get(i+1)||{};return '<div class="notice" style="margin:7px 0;padding:10px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px"><label><input type="checkbox" data-hour-off="'+(i+1)+'" '+(x.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-hour-24="'+(i+1)+'" '+(x.is_24_hours?'checked':'')+'> Круглосуточно</label></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:7px"><label>Открытие <input type="time" data-hour-open="'+(i+1)+'" value="'+time(x.opens_at)+'"></label><label>Закрытие <input type="time" data-hour-close="'+(i+1)+'" value="'+time(x.closes_at)+'"></label><label>Перерыв с <input type="time" data-hour-break-start="'+(i+1)+'" value="'+time(x.break_start)+'"></label><label>до <input type="time" data-hour-break-end="'+(i+1)+'" value="'+time(x.break_end)+'"></label></div></div>'}).join('');
+ host.innerHTML=days.map((day,i)=>{const dayNumber=(i+1)%7;const x=rows.get(dayNumber)||{};return '<div class="notice" style="margin:7px 0;padding:10px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:7px"><label><input type="checkbox" data-hour-off="'+(i+1)+'" '+(x.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-hour-24="'+(i+1)+'" '+(x.is_24_hours?'checked':'')+'> Круглосуточно</label></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:7px"><label>Открытие <input type="time" data-hour-open="'+(i+1)+'" value="'+time(x.opens_at)+'"></label><label>Закрытие <input type="time" data-hour-close="'+(i+1)+'" value="'+time(x.closes_at)+'"></label><label>Перерыв с <input type="time" data-hour-break-start="'+(i+1)+'" value="'+time(x.break_start)+'"></label><label>до <input type="time" data-hour-break-end="'+(i+1)+'" value="'+time(x.break_end)+'"></label></div></div>'}).join('');
  const sync=()=>{host.querySelectorAll('[data-hour-off]').forEach(el=>{const d=el.dataset.hourOff,off=el.checked,full=host.querySelector('[data-hour-24="'+d+'"]').checked;['open','close','break-start','break-end'].forEach(k=>host.querySelector('[data-hour-'+k+'="'+d+'"]').disabled=off||full)})};
  host.querySelectorAll('[data-hour-off],[data-hour-24]').forEach(el=>el.addEventListener('change',sync));sync();
 }
@@ -4336,12 +4271,15 @@ if(hoursBranch){loadOwnerWorkingHours(hoursBranch.value);hoursBranch.addEventLis
 $('#saveOwnerWorkingHours').onclick=async()=>{
  const branchId=$('#ownerHoursBranch')?.value,button=$('#saveOwnerWorkingHours'),host=$('#ownerWorkingHours'),status=$('#ownerHoursStatus');if(!branchId||!host)return;
  const payload=[];
- for(let d=1;d<=7;d++){
+ for(const d of [1,2,3,4,5,6,0]){
   const get=k=>host.querySelector('[data-hour-'+k+'="'+d+'"]'),off=get('off').checked,full=get('24').checked;
   const open=get('open').value||null,close=get('close').value||null,breakStart=get('break-start').value||null,breakEnd=get('break-end').value||null;
-  if(!off&&!full&&(!open||!close)){status.textContent='Укажите время открытия и закрытия либо отметьте выходной / круглосуточный режим ('+d+' день).';return}
+  if(off&&full){status.textContent='Нельзя одновременно выбрать выходной и круглосуточный режим ('+(d===0?'воскресенье':d)+').';return}
+  if(!off&&!full&&(!open||!close||open===close)){status.textContent='Укажите время открытия и закрытия либо отметьте выходной / круглосуточный режим ('+d+' день).';return}
   if((breakStart&&!breakEnd)||(!breakStart&&breakEnd)){status.textContent='Для перерыва укажите оба времени ('+d+' день).';return}
-  payload.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:!off&&full,opens_at:off||full?null:open,closes_at:off||full?null:close,break_start:off||full?null:breakStart,break_end:off||full?null:breakEnd});
+  if(breakStart&&(!open||!close||breakStart>=breakEnd||breakStart<open||breakEnd>close)){status.textContent='Перерыв должен полностью находиться внутри рабочего времени ('+(d===0?'воскресенье':d)+').';return}
+  if((off||full)&&(breakStart||breakEnd)){status.textContent='Для выходного дня или режима 24/7 перерыв не указывается.';return}
+  payload.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:!off&&full,opens_at:off||full?null:open,closes_at:off||full?null:close,break_start:breakStart||null,break_end:breakEnd||null});
  }
  button.disabled=true;status.textContent='Сохраняем график…';
  try{const saved=await supabaseClient.from('branch_working_hours').upsert(payload,{onConflict:'branch_id,day_of_week'});if(saved.error){status.textContent='Не удалось сохранить график: '+saved.error.message;return}status.textContent='График сохранён.';await loadOwnerWorkingHours(branchId)}
