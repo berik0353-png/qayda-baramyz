@@ -4025,9 +4025,13 @@ async function loadOwnerProfileEditor(){
   };
   if(payload.iin_bin&&!/^\d{12}$/.test(payload.iin_bin)){$('#ownerProfileStatus').textContent='ИИН / БИН должен содержать 12 цифр.';return}
   const button=$('#saveOwnerProfile');button.disabled=true;$('#ownerProfileStatus').textContent='Сохраняем…';
-  const saved=await supabaseClient.from('entrepreneur_profiles').upsert(payload,{onConflict:'user_id'});
-  if(saved.error){$('#ownerProfileStatus').textContent='Не удалось сохранить данные: '+saved.error.message;button.disabled=false;return}
-  $('#ownerProfileStatus').textContent='Данные предпринимателя сохранены.';button.disabled=false;
+  try{
+   const saved=await supabaseClient.from('entrepreneur_profiles').upsert(payload,{onConflict:'user_id'});
+   if(saved.error){$('#ownerProfileStatus').textContent='Не удалось сохранить данные: '+saved.error.message;return}
+   $('#ownerProfileStatus').textContent='Данные предпринимателя сохранены.';
+  }catch(e){
+   $('#ownerProfileStatus').textContent='Неожиданная ошибка сохранения: '+(e?.message||'проверьте соединение и повторите попытку.');
+  }finally{button.disabled=false}
  };
 }
 async function loadOwnerBusinesses(){
@@ -4077,13 +4081,17 @@ async function openOwnerBusinessEditor(id,items){
   const name=$('#ownName').value.trim(),description=$('#ownDescription').value.trim(),phone=$('#ownPhone').value.trim(),address=$('#ownAddress').value.trim();
   if(!name||!address){$('#ownerEditStatus').textContent='Название и основной адрес обязательны.';return}
   const button=$('#saveOwnerBusiness');button.disabled=true;$('#ownerEditStatus').textContent='Сохраняем…';
-  const upd=await supabaseClient.from('businesses').update({name,description:description||null,phone:phone||null,promotion_text:$('#ownPromotion').value.trim()||null}).eq('id',id);
-  if(upd.error){$('#ownerEditStatus').textContent='Ошибка сохранения: '+upd.error.message;button.disabled=false;return}
-  let brResult;
-  if(primary)brResult=await supabaseClient.from('branches').update({address,phone:phone||null}).eq('id',primary.id);
-  else brResult=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null});
-  if(brResult.error){$('#ownerEditStatus').textContent='Основные данные сохранены, но адрес не обновлён: '+brResult.error.message;button.disabled=false;return}
-  $('#ownerEditStatus').textContent='Изменения сохранены.';await loadOwnerBusinesses();button.disabled=false;
+  try{
+   const upd=await supabaseClient.from('businesses').update({name,description:description||null,phone:phone||null,promotion_text:$('#ownPromotion').value.trim()||null}).eq('id',id);
+   if(upd.error){$('#ownerEditStatus').textContent='Ошибка сохранения: '+upd.error.message;return}
+   let brResult;
+   if(primary)brResult=await supabaseClient.from('branches').update({address,phone:phone||null}).eq('id',primary.id);
+   else brResult=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null});
+   if(brResult.error){$('#ownerEditStatus').textContent='Основные данные сохранены, но адрес не обновлён: '+brResult.error.message;return}
+   $('#ownerEditStatus').textContent='Изменения сохранены.';await loadOwnerBusinesses();
+  }catch(e){
+   $('#ownerEditStatus').textContent='Неожиданная ошибка сохранения: '+(e?.message||'проверьте соединение и повторите попытку.');
+  }finally{button.disabled=false}
  };
  $('#ownerAddBranch').onclick=async()=>{
   const address=$('#ownerNewBranchAddress').value.trim(),phone=$('#ownerNewBranchPhone').value.trim(),button=$('#ownerAddBranch');
@@ -4168,14 +4176,18 @@ async function openOwnerBusinessEditor(id,items){
   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
   const path=user.id+'/'+id+'/'+Date.now()+'_'+safeName;
   const bucket=supabaseClient.storage.from('business-photos');
-  const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
-  if(up.error){$('#ownerPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;button.disabled=false;return}
-  const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id});
-  if(ins.error){
-   const cleanup=await bucket.remove([path]);
-   $('#ownerPhotoStatus').textContent='Не удалось сохранить запись фото: '+ins.error.message+(cleanup.error?' Файл остался в хранилище.':' Загруженный файл удалён.');button.disabled=false;return;
-  }
-  $('#ownerPhotoStatus').textContent='Фото загружено и отправлено на проверку.';await openOwnerBusinessEditor(id,items);
+  try{
+   const up=await bucket.upload(path,file,{contentType:file.type,upsert:false});
+   if(up.error){$('#ownerPhotoStatus').textContent='Ошибка загрузки: '+up.error.message;return}
+   const ins=await supabaseClient.from('business_photos').insert({business_id:id,storage_path:path,is_primary:false,status:'pending',uploaded_by:user.id});
+   if(ins.error){
+    const cleanup=await bucket.remove([path]);
+    $('#ownerPhotoStatus').textContent='Не удалось сохранить запись фото: '+ins.error.message+(cleanup.error?' Файл остался в хранилище.':' Загруженный файл удалён.');return;
+   }
+   $('#ownerPhotoStatus').textContent='Фото загружено и отправлено на проверку.';await openOwnerBusinessEditor(id,items);
+  }catch(e){
+   $('#ownerPhotoStatus').textContent='Неожиданная ошибка загрузки фото: '+(e?.message||'проверьте соединение и повторите попытку.');
+  }finally{button.disabled=false}
  };
  root.querySelectorAll('[data-owner-photo-delete]').forEach(btn=>btn.onclick=async()=>{
   if(!qaydaConfirm('Удалить фотографию, которая ещё ожидает проверки?'))return;
