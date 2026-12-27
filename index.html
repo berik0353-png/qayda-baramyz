@@ -3733,10 +3733,13 @@ async function moderatePhoto(id,status,expectedStatus='pending'){
    if(expectedStatus!=='pending'){qaydaAlert('Одобрение доступно только для фотографии, ожидающей проверки.');return}
    const result=await supabaseClient.rpc('admin_approve_business_photo',{p_photo_id:id});
    if(result.error){qaydaAlert('Не удалось одобрить фотографию: '+result.error.message);return}
+  }else if(status==='rejected'){
+   if(!['pending','approved'].includes(expectedStatus)){qaydaAlert('Отклонить можно только ожидающую проверки или одобренную фотографию.');return}
+   const result=await supabaseClient.rpc('admin_reject_business_photo',{p_photo_id:id,p_reason:rejection_reason.trim()});
+   if(result.error){qaydaAlert('Не удалось отклонить фотографию: '+result.error.message);return}
   }else{
-   const reviewed=status==='pending'?{reviewed_by:null,reviewed_at:null}:{reviewed_by:user.id,reviewed_at:new Date().toISOString()};
-   const patch={status,...reviewed,rejection_reason:status==='rejected'?rejection_reason.trim():null};
-   if(status==='rejected')patch.is_primary=false;
+   if(expectedStatus!=='rejected'){qaydaAlert('Вернуть на проверку можно только отклонённую фотографию.');return}
+   const patch={status:'pending',reviewed_by:null,reviewed_at:null,rejection_reason:null,is_primary:false};
    const {data,error}=await supabaseClient.from('business_photos').update(patch).eq('id',id).eq('status',expectedStatus).select('id').maybeSingle();
    if(error){qaydaAlert('Не удалось изменить статус фотографии: '+error.message);return}
    if(!data){qaydaAlert('Статус фотографии уже изменился. Обновляю список.');await loadAdminPhotos();return}
