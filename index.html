@@ -2997,7 +2997,15 @@ function renderBusinesses(){
   }else{const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.append(empty)}
   card.append(media);
   const title=document.createElement('h3');title.className='catalog-name';title.dataset.noTranslate='true';title.textContent=b.name||'';card.append(title);
-  const rating=publicRatings[b.id];if(rating){const score=document.createElement('p');score.className='meta';score.style.padding='0 8px';score.textContent='★ '+Number(rating.average_score).toFixed(1)+' · '+rating.rating_count+' оценок за 90 дней';card.append(score)}
+  const rating=publicRatings[b.id];if(rating){const score=document.createElement('p');score.className='meta';score.style.padding='0 8px';score.textContent='★ '+Number(rating.average_score).toFixed(1)+' · '+rating.rating_count+' '+(qaydaLanguage==='en'?'ratings in 90 days':qaydaLanguage==='kk'?'90 күндегі баға':'оценок за 90 дней');card.append(score)}
+  const branches=Array.isArray(b.branches)?b.branches:[];
+  const openNow=branches.some(qaydaBranchOpenNow);
+  const hasHours=branches.some(br=>Array.isArray(br.hours)&&br.hours.length>0);
+  const availability=document.createElement('p');availability.className='meta';availability.style.padding='0 8px';
+  availability.textContent=hasHours?(openNow?(qaydaLanguage==='en'?'● Open now':qaydaLanguage==='kk'?'● Қазір ашық':'● Открыто сейчас'):(qaydaLanguage==='en'?'● Closed now':qaydaLanguage==='kk'?'● Қазір жабық':'● Сейчас закрыто')):(qaydaLanguage==='en'?'Hours not specified':qaydaLanguage==='kk'?'Жұмыс уақыты көрсетілмеген':'График работы не указан');
+  card.append(availability);
+  const distance=qaydaBusinessDistance(b);
+  if(distance!==null){const distanceLine=document.createElement('p');distanceLine.className='meta';distanceLine.style.padding='0 8px';distanceLine.textContent=(qaydaLanguage==='en'?'Distance: ':qaydaLanguage==='kk'?'Қашықтық: ':'Расстояние: ')+(distance<1?Math.round(distance*1000)+' '+(qaydaLanguage==='en'?'m':qaydaLanguage==='kk'?'м':'м'):(distance.toFixed(1)+' км'));card.append(distanceLine)}
   const first=(b.branches||[])[0];
   if(first?.address){const address=document.createElement('p');address.className='meta';address.style.padding='0 8px 8px';address.dataset.noTranslate='true';address.textContent=first.address;card.append(address)}
   card.addEventListener('click',()=>openPublicBusiness(b));
