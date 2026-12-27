@@ -4119,15 +4119,19 @@ async function openOwnerBusinessEditor(id,items){
   const address=qaydaPrompt('Адрес филиала',x.address||'');if(address===null)return;
   const phone=qaydaPrompt('Телефон филиала',x.phone||'');if(phone===null)return;
   if(!address.trim()){qaydaAlert('Адрес не может быть пустым.');return}
-  const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id);
-  if(r.error){qaydaAlert('Не удалось изменить филиал: '+r.error.message);return}
-  await refreshOwnerBusinessEditor(id);
+  try{
+   const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id);
+   if(r.error){qaydaAlert('Не удалось изменить филиал: '+r.error.message);return}
+   await refreshOwnerBusinessEditor(id);
+  }catch(e){qaydaAlert('Неожиданная ошибка изменения филиала: '+(e?.message||'проверьте соединение.'))}
  });
  root.querySelectorAll('[data-owner-branch-delete]').forEach(btn=>btn.onclick=async()=>{
   if(!qaydaConfirm('Удалить этот дополнительный филиал?'))return;
-  const r=await supabaseClient.from('branches').delete().eq('id',btn.dataset.ownerBranchDelete);
-  if(r.error){qaydaAlert('Не удалось удалить филиал: '+r.error.message);return}
-  await refreshOwnerBusinessEditor(id);
+  try{
+   const r=await supabaseClient.from('branches').delete().eq('id',btn.dataset.ownerBranchDelete);
+   if(r.error){qaydaAlert('Не удалось удалить филиал: '+r.error.message);return}
+   await refreshOwnerBusinessEditor(id);
+  }catch(e){qaydaAlert('Неожиданная ошибка удаления филиала: '+(e?.message||'проверьте соединение.'))}
  });
  if(branches.length){
   const dayNames=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
@@ -4178,15 +4182,19 @@ async function openOwnerBusinessEditor(id,items){
   const price=qaydaPrompt('Цена (пусто — не указана)',x.price??'');if(price===null)return;
   const description=qaydaPrompt('Описание',x.description||'');if(description===null)return;
   if(!name.trim()||(price.trim()!==''&&(!Number.isFinite(Number(price))||Number(price)<0))){qaydaAlert('Проверьте название и цену.');return}
-  const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',x.id);
-  if(r.error){qaydaAlert('Не удалось изменить услугу: '+r.error.message);return}
-  await refreshOwnerBusinessEditor(id);
+  try{
+   const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',x.id);
+   if(r.error){qaydaAlert('Не удалось изменить услугу: '+r.error.message);return}
+   await refreshOwnerBusinessEditor(id);
+  }catch(e){qaydaAlert('Неожиданная ошибка изменения услуги: '+(e?.message||'проверьте соединение.'))}
  });
  root.querySelectorAll('[data-owner-service-delete]').forEach(btn=>btn.onclick=async()=>{
   if(!qaydaConfirm('Удалить эту услугу или товар?'))return;
-  const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.ownerServiceDelete);
-  if(r.error){qaydaAlert('Не удалось удалить услугу: '+r.error.message);return}
-  await refreshOwnerBusinessEditor(id);
+  try{
+   const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.ownerServiceDelete);
+   if(r.error){qaydaAlert('Не удалось удалить услугу: '+r.error.message);return}
+   await refreshOwnerBusinessEditor(id);
+  }catch(e){qaydaAlert('Неожиданная ошибка удаления услуги: '+(e?.message||'проверьте соединение.'))}
  });
  $('#ownerUploadPhoto').onclick=async()=>{
   const file=$('#ownerPhotoFile').files[0],button=$('#ownerUploadPhoto');
