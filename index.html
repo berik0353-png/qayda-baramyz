@@ -4334,21 +4334,23 @@ async function openOwnerBusinessEditor(id,items){
  $('#cancelOwnerEdit').onclick=()=>{root.innerHTML=''};
  $('#ownerUseGps').onclick=()=>{const btn=$('#ownerUseGps'),status=$('#ownerGpsStatus');if(!navigator.geolocation){status.textContent='Геолокация не поддерживается браузером.';return}btn.disabled=true;status.textContent='Определяем местоположение…';navigator.geolocation.getCurrentPosition(pos=>{$('#ownLatitude').value=pos.coords.latitude.toFixed(7);$('#ownLongitude').value=pos.coords.longitude.toFixed(7);status.textContent='Координаты заполнены. Точность GPS: около '+Math.round(pos.coords.accuracy)+' м.';btn.disabled=false},err=>{status.textContent=err.code===1?'Доступ запрещён. Разрешите геолокацию в браузере.':'Не удалось определить координаты. Попробуйте ещё раз на месте.';btn.disabled=false},{enableHighAccuracy:true,timeout:15000,maximumAge:0})};
  $('#saveOwnerBusiness').onclick=async()=>{
-  const name=$('#ownName').value.trim(),description=$('#ownDescription').value.trim(),phone=$('#ownPhone').value.trim(),address=$('#ownAddress').value.trim();
+  const name=$('#ownName').value.trim(),description=$('#ownDescription').value.trim(),phone=$('#ownPhone').value.trim(),address=$('#ownAddress').value.trim(),promotion=$('#ownPromotion').value.trim();
+  const latRaw=$('#ownLatitude').value.trim(),lonRaw=$('#ownLongitude').value.trim(),latitude=latRaw===''?null:Number(latRaw),longitude=lonRaw===''?null:Number(lonRaw);
   if(!name||!address){$('#ownerEditStatus').textContent='Название и основной адрес обязательны.';return}
-  const button=$('#saveOwnerBusiness');button.disabled=true;$('#ownerEditStatus').textContent='Сохраняем…';
+  if(name.length>120||description.length>1500||phone.length>40||promotion.length>500||address.length>250){$('#ownerEditStatus').textContent='Проверьте длину полей: название до 120, описание до 1500, телефон до 40, акция до 500, адрес до 250 символов.';return}
+  if((latRaw!==''&&!Number.isFinite(latitude))||(lonRaw!==''&&!Number.isFinite(longitude))||(latitude!==null&&(latitude< -90||latitude>90))||(longitude!==null&&(longitude< -180||longitude>180))||((latitude===null)!==(longitude===null))){$('#ownerEditStatus').textContent='Укажите обе координаты корректно или оставьте оба поля пустыми.';return}
+  const button=$('#saveOwnerBusiness');button.disabled=true;$('#ownerEditStatus').textContent='Сохраняем изменения…';
   try{
-   const upd=await supabaseClient.from('businesses').update({name,description:description||null,phone:phone||null,promotion_text:$('#ownPromotion').value.trim()||null}).eq('id',id);
-   if(upd.error){$('#ownerEditStatus').textContent='Ошибка сохранения: '+upd.error.message;return}
-   const latRaw=$('#ownLatitude').value.trim(),lonRaw=$('#ownLongitude').value.trim(),latitude=latRaw===''?null:Number(latRaw),longitude=lonRaw===''?null:Number(lonRaw);
-   if((latRaw!==''&&!Number.isFinite(latitude))||(lonRaw!==''&&!Number.isFinite(longitude))||(latitude!==null&&(latitude< -90||latitude>90))||(longitude!==null&&(longitude< -180||longitude>180))||((latitude===null)!==(longitude===null))){$('#ownerEditStatus').textContent='Укажите обе координаты корректно или оставьте оба поля пустыми.';return}
-   let brResult;
-   if(primary)brResult=await supabaseClient.from('branches').update({address,phone:phone||null,latitude,longitude}).eq('id',primary.id);
-   else brResult=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null,latitude,longitude});
-   if(brResult.error){$('#ownerEditStatus').textContent='Основные данные сохранены, но адрес не обновлён: '+brResult.error.message;return}
-   $('#ownerEditStatus').textContent='Изменения сохранены.';await loadOwnerBusinesses();
+   const saved=await supabaseClient.rpc('owner_update_business_card',{
+    p_business_id:id,p_name:name,p_description:description||null,p_phone:phone||null,
+    p_promotion_text:promotion||null,p_address:address,p_latitude:latitude,p_longitude:longitude
+   });
+   if(saved.error)throw saved.error;
+   $('#ownerEditStatus').textContent='Изменения организации и основного адреса сохранены.';
+   await loadOwnerBusinesses();
+   await refreshOwnerBusinessEditor(id);
   }catch(e){
-   $('#ownerEditStatus').textContent='Неожиданная ошибка сохранения: '+(e?.message||'проверьте соединение и повторите попытку.');
+   $('#ownerEditStatus').textContent='Не удалось сохранить изменения: '+(e?.message||'проверьте соединение и повторите попытку.');
   }finally{button.disabled=false}
  };
  $('#ownerAddBranch').onclick=async()=>{
