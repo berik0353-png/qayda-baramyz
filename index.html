@@ -3501,12 +3501,12 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
     $('#adminWorkingHours').textContent='Загружаем график…';
     let hours,hoursError;
     try{
-     const result=await supabaseClient.from('branch_working_hours').select('id,day_of_week,is_day_off,is_24_hours,opens_at,closes_at').eq('branch_id',branchId).order('day_of_week');
+     const result=await supabaseClient.from('branch_working_hours').select('id,day_of_week,is_day_off,is_24_hours,opens_at,closes_at,break_start,break_end').eq('branch_id',branchId).order('day_of_week');
      hours=result.data;hoursError=result.error;
     }catch(e){$('#adminWorkingHours').textContent='Неожиданная ошибка загрузки графика: '+safeText(e?.message||'попробуйте ещё раз.');return}
     if(hoursError){$('#adminWorkingHours').textContent='Не удалось загрузить график: '+safeText(hoursError.message);return}
     const map=Object.fromEntries((hours||[]).map(x=>[x.day_of_week,x]));
-    $('#adminWorkingHours').innerHTML=dayNames.map((day,i)=>{const d=(i+1)%7,h=map[d]||{};return '<div class="notice" style="margin:6px 0;padding:9px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label><input type="checkbox" data-hours-off="'+d+'" '+(h.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-hours-24="'+d+'" '+(h.is_24_hours?'checked':'')+'> 24/7</label><input type="time" data-hours-open="'+d+'" value="'+safeText((h.opens_at||'09:00').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" data-hours-close="'+d+'" value="'+safeText((h.closes_at||'18:00').slice(0,5))+'" style="padding:7px;width:110px"></div></div>'}).join('');
+    $('#adminWorkingHours').innerHTML=dayNames.map((day,i)=>{const d=(i+1)%7,h=map[d]||{};return '<div class="notice" style="margin:6px 0;padding:9px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label><input type="checkbox" data-hours-off="'+d+'" '+(h.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-hours-24="'+d+'" '+(h.is_24_hours?'checked':'')+'> 24/7</label><input type="time" data-hours-open="'+d+'" value="'+safeText((h.opens_at||'09:00').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" data-hours-close="'+d+'" value="'+safeText((h.closes_at||'18:00').slice(0,5))+'" style="padding:7px;width:110px"><label>Перерыв с <input type="time" data-hours-break-start="'+d+'" value="'+safeText((h.break_start||'').slice(0,5))+'" style="padding:7px;width:110px"></label><label>до <input type="time" data-hours-break-end="'+d+'" value="'+safeText((h.break_end||'').slice(0,5))+'" style="padding:7px;width:110px"></label></div></div>'}).join('');
     document.querySelectorAll('[data-hours-off]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-hours-24="'+el.dataset.hoursOff+'"]').checked=false});
     document.querySelectorAll('[data-hours-24]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-hours-off="'+el.dataset.hours24+'"]').checked=false});
    };
@@ -3516,10 +3516,12 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
     const branchId=$('#adminHoursBranch').value,rows=[];
     for(const d of [1,2,3,4,5,6,0]){
      const off=document.querySelector('[data-hours-off="'+d+'"]').checked,all=document.querySelector('[data-hours-24="'+d+'"]').checked;
-     const opens=document.querySelector('[data-hours-open="'+d+'"]').value,closes=document.querySelector('[data-hours-close="'+d+'"]').value;
+     const opens=document.querySelector('[data-hours-open="'+d+'"]').value,closes=document.querySelector('[data-hours-close="'+d+'"]').value,breakStart=document.querySelector('[data-hours-break-start="'+d+'"]').value,breakEnd=document.querySelector('[data-hours-break-end="'+d+'"]').value;
      if(off&&all){$('#adminHoursStatus').textContent='Для одного дня нельзя одновременно выбрать выходной и режим 24/7.';return}
      if(!off&&!all&&(!opens||!closes||opens===closes)){ $('#adminHoursStatus').textContent='Укажите корректное время открытия и закрытия.';return}
-     rows.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:all,opens_at:off||all?null:opens,closes_at:off||all?null:closes,break_start:null,break_end:null});
+     if((breakStart&&!breakEnd)||(!breakStart&&breakEnd)){ $('#adminHoursStatus').textContent='Для перерыва укажите и начало, и окончание.';return}
+     if(breakStart&&breakEnd&&(breakStart>=breakEnd||breakStart<opens||breakEnd>closes)){ $('#adminHoursStatus').textContent='Перерыв должен находиться внутри рабочего времени.';return}
+     rows.push({branch_id:branchId,day_of_week:d,is_day_off:off,is_24_hours:all,opens_at:off||all?null:opens,closes_at:off||all?null:closes,break_start:off||all?null:breakStart||null,break_end:off||all?null:breakEnd||null});
     }
     const hoursButton=$('#saveAdminWorkingHours');
     hoursButton.disabled=true;$('#adminHoursStatus').textContent='Сохраняем график…';
