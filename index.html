@@ -4168,9 +4168,16 @@ async function openAdminProfile(userId, adminRows){
   };
   $('#profileResetAdminPassword').onclick=async()=>{
    if(!qaydaConfirm('Отправить '+a.email+' письмо со ссылкой для безопасного восстановления пароля?'))return;
-   const r=await supabaseClient.auth.resetPasswordForEmail(a.email,{redirectTo:window.location.origin});
-   if(r.error){qaydaAlert('Не удалось отправить письмо: '+r.error.message);return}
-   qaydaAlert('Если адрес зарегистрирован и настройки почты позволяют отправку, письмо со ссылкой для восстановления отправлено.');
+   const button=$('#profileResetAdminPassword');button.disabled=true;
+   try{
+    const r=await supabaseClient.auth.resetPasswordForEmail(a.email,{redirectTo:window.location.origin});
+    if(r.error){qaydaAlert('Не удалось отправить письмо: '+r.error.message);return}
+    qaydaAlert('Если адрес зарегистрирован и настройки почты позволяют отправку, письмо со ссылкой для восстановления отправлено.');
+   }catch(e){
+    qaydaAlert('Не удалось выполнить запрос. Проверьте соединение и повторите попытку.');
+   }finally{
+    const current=$('#profileResetAdminPassword');if(current)current.disabled=false;
+   }
   };
   $('#profileRevokeAdmin').onclick=async()=>{
    if(!qaydaConfirm('Снять полномочия обычного администратора?'))return;
