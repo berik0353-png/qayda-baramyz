@@ -4203,7 +4203,7 @@ async function loadAdminManagement(){
 async function openAdminProfile(userId, adminRows){
  const a=(adminRows||[]).find(x=>x.user_id===userId);
  if(!a){adminMessage('Администратор не найден. <button class="chip" id="backAdminList">Назад к списку</button>');$('#backAdminList').onclick=loadAdminManagement;return}
- adminMessage('<button class="chip" id="backAdminList">← Назад к списку</button><div class="card" style="margin-top:12px"><h3 style="margin-top:0">Профиль администратора</h3><p><b>Email:</b> '+safeText(a.email)+'</p><p><b>Роль:</b> '+safeText(a.role==='super_admin'?'Главный администратор':a.role==='admin'?'Обычный администратор':a.role)+'</p><p><b>Статус:</b> '+(a.is_active?'Активен':'Заблокирован')+'</p><p><b>Дата регистрации:</b> '+(a.created_at?new Date(a.created_at).toLocaleString(qaydaDateLocale()):'Не указана')+'</p>'+(a.role==='admin'?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip" id="profileToggleAdmin">'+(a.is_active?'Заблокировать':'Разблокировать')+'</button><button class="chip" id="profileResetAdminPassword">Отправить ссылку для восстановления пароля</button><button class="chip" id="profileRevokeAdmin">Снять полномочия</button></div>':'<p class="meta">Главный администратор — защищённая учётная запись. Изменение его прав недоступно.</p>')+'</div><h3>Организации этого пользователя</h3><div id="adminOwnedBusinesses" class="notice">Загружаем организации…</div>');
+ adminMessage('<button class="chip" id="backAdminList">← Назад к списку</button><div class="card" style="margin-top:12px"><h3 style="margin-top:0">Профиль администратора</h3><p><b>Email:</b> '+safeText(a.email)+'</p><p><b>Роль:</b> '+safeText(a.role==='super_admin'?'Главный администратор':a.role==='admin'?'Обычный администратор':a.role)+'</p><p><b>Статус:</b> '+(a.is_active?'Активен':'Заблокирован')+'</p><p><b>Дата регистрации:</b> '+(a.created_at?new Date(a.created_at).toLocaleString(qaydaDateLocale()):'Не указана')+'</p>'+(a.role==='admin'?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip" id="profileToggleAdmin">'+(a.is_active?'Заблокировать':'Разблокировать')+'</button><button class="chip" id="profileResetAdminPassword">Отправить ссылку для восстановления пароля</button><button class="chip" id="profileRevokeAdmin">Снять полномочия</button></div>':'<p class="meta">Главный администратор — защищённая учётная запись. Изменение его прав недоступно.</p>')+'</div><div id="adminPermissionsPanel"></div><h3>Организации этого пользователя</h3><div id="adminOwnedBusinesses" class="notice">Загружаем организации…</div>');
  $('#backAdminList').onclick=loadAdminManagement;
  if(a.role==='admin'){
   $('#profileToggleAdmin').onclick=async()=>{
@@ -4233,6 +4233,39 @@ async function openAdminProfile(userId, adminRows){
    await loadAdminManagement();
   };
  }
+
+ if(a.role==='admin'){
+  const permissionDefs=[
+   ['business_review','Проверка организаций и управление карточками'],
+   ['photo_moderation','Модерация фотографий'],
+   ['category_management','Управление категориями'],
+   ['advertising_management','Управление рекламой'],
+   ['statistics_view','Просмотр статистики и модерация оценок'],
+   ['entrepreneur_management','Управление профилями предпринимателей']
+  ];
+  const permissionResult=await supabaseClient.rpc('qayda_admin_get_permissions',{p_user_id:userId});
+  if(permissionResult.error){
+   const p=$('#adminPermissionsPanel');if(p)p.textContent='Не удалось загрузить разрешения: '+permissionResult.error.message;
+  }else{
+   const granted=new Set((permissionResult.data||[]).map(x=>x.permission_key));
+   const p=$('#adminPermissionsPanel');
+   if(p){
+    p.innerHTML='<div class="card"><h3 style="margin-top:0">Разрешения администратора</h3><p class="meta">Отметьте только те разделы, которые этому администратору разрешено обслуживать. Без отметки доступ к разделу закрыт и на уровне базы данных.</p>'+permissionDefs.map(([key,label])=>'<label style="display:flex;gap:9px;align-items:center;margin:10px 0"><input type="checkbox" data-admin-permission="'+key+'" '+(granted.has(key)?'checked':'')+'> '+label+'</label>').join('')+'<button class="chip active" id="saveAdminPermissions">Сохранить разрешения</button><p id="adminPermissionsStatus" class="meta"></p></div>';
+    $('#saveAdminPermissions').onclick=async()=>{
+     const button=$('#saveAdminPermissions'),status=$('#adminPermissionsStatus');
+     const permissions=Array.from(p.querySelectorAll('[data-admin-permission]:checked')).map(x=>x.dataset.adminPermission);
+     button.disabled=true;status.textContent='Сохраняем разрешения…';
+     try{
+      const saved=await supabaseClient.rpc('qayda_admin_set_permissions',{p_user_id:userId,p_permissions:permissions});
+      if(saved.error){status.textContent='Ошибка: '+saved.error.message;return}
+      status.textContent='Разрешения сохранены. Изменения вступили в силу.';
+     }catch(e){status.textContent='Не удалось сохранить разрешения.'}
+     finally{const b=$('#saveAdminPermissions');if(b)b.disabled=false}
+    };
+   }
+  }
+ }
+
  const {data:owned,error}=await supabaseClient.from('businesses').select('id,name,status,created_at,phone').eq('owner_id',userId).order('created_at',{ascending:false});
  const root=$('#adminOwnedBusinesses');
  if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
