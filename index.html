@@ -2966,7 +2966,8 @@ function renderPublicFilters(){
 }
 function renderBusinesses(){
  const q=$('#q').value.trim().toLowerCase();
- const selectedCategoryIds=selected==='all'?null:[selected,...categories.filter(c=>c.parent_id===selected).map(c=>c.id)];\n let list=businesses.filter(b=>(!selectedCategoryIds||selectedCategoryIds.includes(b.category_id))&&(!q||[b.name,b.description,b.phone,...(b.branches||[]).flatMap(x=>[x.city,x.address,x.phone]),...(publicServicesByBusiness[b.id]||[]).flatMap(x=>[x.name,x.description])].some(x=>(x||'').toLowerCase().includes(q))));
+ const selectedCategoryIds=selected==='all'?null:[selected,...categories.filter(c=>c.parent_id===selected).map(c=>c.id)];
+ let list=businesses.filter(b=>(!selectedCategoryIds||selectedCategoryIds.includes(b.category_id))&&(!q||[b.name,b.description,b.phone,...(b.branches||[]).flatMap(x=>[x.city,x.address,x.phone]),...(publicServicesByBusiness[b.id]||[]).flatMap(x=>[x.name,x.description])].some(x=>(x||'').toLowerCase().includes(q))));
  list=list.filter(b=>{
   const meta=publicFilterMeta[b.id]||{},branches=Array.isArray(b.branches)?b.branches:[];
   if(activePublicFilters.nearby){const d=qaydaBusinessDistance(b);if(d===null||d>nearbyRadius)return false}
