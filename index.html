@@ -2809,25 +2809,38 @@ function esc(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 function setStatus(t){$('#status').textContent=t}
 function qaydaCategoryName(cat){return qaydaLanguage==='kk'?(cat.name_kk||cat.name_ru):qaydaLanguage==='en'?(cat.name_en||cat.name_ru):cat.name_ru}
 function renderCategories(){const root=$('#categories');root.innerHTML='';const all=document.createElement('button');all.className='chip'+(selected==='all'?' active':'');all.textContent=qaydaLanguage==='kk'?'Барлығы':qaydaLanguage==='en'?'All':'Все';all.onclick=()=>{selected='all';renderCategories();renderBusinesses()};root.append(all);categories.forEach(c=>{const b=document.createElement('button');b.className='chip'+(selected===c.id?' active':'');b.textContent=qaydaCategoryName(c);b.onclick=()=>{selected=c.id;renderCategories();renderBusinesses()};root.append(b)})}
-function openPublicBusiness(b){
+async function openPublicBusiness(b){
  const modal=$('#businessDetailModal'),root=$('#businessDetailContent');
  if(!modal||!root)return;
+ modal.style.display='flex';root.innerHTML='<div class="notice">Загружаем информацию об организации…</div>';
  const branches=Array.isArray(b.branches)?b.branches:[];
+ const branchIds=branches.map(x=>x.id).filter(Boolean);
+ const [serviceResult,hourResult]=await Promise.all([
+  supabaseClient.from('services').select('id,name,description,price').eq('business_id',b.id).order('created_at',{ascending:false}),
+  branchIds.length?supabaseClient.from('branch_working_hours').select('branch_id,day_of_week,is_day_off,is_24_hours,opens_at,closes_at,break_start,break_end').in('branch_id',branchIds).order('day_of_week'):{data:[],error:null}
+ ]);
+ const services=serviceResult.error?[]:(serviceResult.data||[]);
+ const hours=hourResult.error?[]:(hourResult.data||[]);
+ const dayNames=qaydaLanguage==='kk'?['Дүйсенбі','Сейсенбі','Сәрсенбі','Бейсенбі','Жұма','Сенбі','Жексенбі']:qaydaLanguage==='en'?['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']:['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+ const time=v=>String(v||'').slice(0,5);
  const addresses=branches.map((br,i)=>{
-  const address=[br.city||'Шымкент',br.address].filter(Boolean).join(', ');const branchPhone=String(br.phone||'').trim(),branchPhoneHref=branchPhone.replace(/[^0-9+]/g,'');
+  const address=[br.city||'Шымкент',br.address].filter(Boolean).join(', '),phone=String(br.phone||'').trim(),phoneHref=phone.replace(/[^0-9+]/g,'');
   const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address+', Казахстан');
-  return '<article class="notice" style="margin:8px 0"><b>'+(branches.length>1?'Филиал '+(i+1):'Адрес')+'</b><p>'+safeText(address||'Адрес не указан')+'</p>'+(branchPhone?'<p><b>Телефон филиала:</b> <a class="phone" href="tel:'+safeText(branchPhoneHref)+'">'+safeText(branchPhone)+'</a></p>':'')+(address?'<a class="phone" href="'+maps+'" target="_blank" rel="noopener noreferrer">Построить маршрут</a>':'')+'</article>';
+  const branchHours=hours.filter(x=>x.branch_id===br.id);
+  const hoursHtml=branchHours.length?'<div style="margin-top:8px"><b>График работы</b><ul style="padding-left:20px;margin:5px 0">'+branchHours.map(x=>'<li>'+dayNames[Number(x.day_of_week)-1]+': '+(x.is_day_off?'Выходной':x.is_24_hours?'Круглосуточно':time(x.opens_at)+'–'+time(x.closes_at)+(x.break_start&&x.break_end?' (перерыв '+time(x.break_start)+'–'+time(x.break_end)+')':''))+'</li>').join('')+'</ul></div>':'';
+  return '<article class="notice" style="margin:8px 0"><b>'+(branches.length>1?'Филиал '+(i+1):'Адрес')+'</b><p>'+safeText(address||'Адрес не указан')+'</p>'+(phone?'<p><b>Телефон филиала:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+hoursHtml+(address?'<a class="phone" href="'+maps+'" target="_blank" rel="noopener noreferrer">Построить маршрут</a>':'')+'</article>';
  }).join('');
  const phone=String(b.phone||'').trim(),phoneHref=phone.replace(/[^0-9+]/g,'');
  const publicContactName=String(b.public_contact_name||'').trim(),publicContactPhone=String(b.public_contact_phone||'').trim(),publicContactEmail=String(b.public_contact_email||'').trim();
  const publicContactHtml=(publicContactName||publicContactPhone||publicContactEmail)?'<section class="notice" style="margin:10px 0"><h3>Контакты для посетителей</h3>'+(publicContactName?'<p><b>Контактное лицо:</b> '+safeText(publicContactName)+'</p>':'')+(publicContactPhone?'<p><b>Телефон:</b> <a class="phone" href="tel:'+safeText(publicContactPhone.replace(/[^0-9+]/g,''))+'">'+safeText(publicContactPhone)+'</a></p>':'')+(publicContactEmail?'<p><b>Почта:</b> <a class="phone" href="mailto:'+safeText(publicContactEmail)+'">'+safeText(publicContactEmail)+'</a></p>':'')+'</section>':'';
  const category=categories.find(x=>x.id===b.category_id);
+ const serviceHtml=services.length?'<section style="margin:12px 0"><h3>Услуги и товары</h3>'+services.map(x=>'<article class="notice" style="margin:7px 0"><b>'+safeText(x.name)+'</b>'+(x.price!==null&&x.price!==undefined?' · '+safeText(Number(x.price).toLocaleString(qaydaLanguage==='en'?'en-US':qaydaLanguage==='kk'?'kk-KZ':'ru-RU'))+' ₸':'')+(x.description?'<p class="meta">'+safeText(x.description)+'</p>':'')+'</article>').join('')+'</section>':'';
+ const firstAddress=branches[0]?.address||'';
  root.innerHTML='<div style="padding-top:28px"><p class="tag">'+safeText(category?qaydaCategoryName(category):'Организация')+'</p><h2 id="businessDetailTitle">'+safeText(b.name||'')+'</h2>'+
  (b.description?'<h3>Описание</h3><p class="desc" style="white-space:pre-wrap">'+safeText(b.description)+'</p>':'')+
- (phone?'<p><b>Телефон:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+publicContactHtml+
+ (phone?'<p><b>Телефон:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+publicContactHtml+serviceHtml+
  (addresses?'<h3>Адреса</h3>'+addresses:'<p class="meta">Адрес пока не указан.</p>')+
  '<button type="button" class="chip" id="businessDetailDone">Закрыть</button></div>';
- modal.style.display='flex';
  $('#businessDetailDone').onclick=()=>{modal.style.display='none'};
 }
 function renderBusinesses(){
