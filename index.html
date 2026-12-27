@@ -41,6 +41,7 @@
 <button type="button" class="chip" id="loadCategories">Категории</button>
 <button type="button" class="chip" id="loadStats">Статистика</button>
 <button type="button" class="chip" id="loadPhotos">Фотографии</button>
+<button type="button" class="chip" id="loadHomepageAds">Реклама на главном экране</button>
 
 <button type="button" class="chip" id="loadJournal" style="display:none">Журнал действий</button>
 <button type="button" class="chip" id="loadAdmins" style="display:none">Администраторы</button>
@@ -4327,6 +4328,43 @@ $('#ownerUploadPhoto').onclick=async()=>{
   await refreshOwnerBusinessEditor(id);
  });
 }
+async function loadAdminHomepageAds(){
+ const root=$('#adminContent');
+ root.innerHTML='<p class="meta">Загружаем рекламные размещения…</p>';
+ const [businessResult,adsResult]=await Promise.all([
+  supabaseClient.from('businesses').select('id,name,status').eq('status','active').order('name'),
+  supabaseClient.from('homepage_ad_placements').select('id,business_id,display_order,paid_start_at,paid_end_at').order('display_order')
+ ]);
+ if(businessResult.error)throw businessResult.error;
+ if(adsResult.error)throw adsResult.error;
+ const businessesList=businessResult.data||[],ads=adsResult.data||[];
+ const options=businessesList.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
+ root.innerHTML='<h3>Отдельная реклама на главном экране</h3><p class="meta">Этот раздел доступен главному и обычному администраторам. Обычная реклама в каталоге здесь не размещается.</p>'+
+  '<div class="notice" style="display:grid;gap:10px"><label>Организация<select id="homepageAdBusiness" style="width:100%;padding:10px;border:1px solid #e5ebe8;border-radius:10px"><option value="">Выберите активную организацию</option>'+options+'</select></label>'+
+  '<label>Оплаченный срок, дней<input id="homepageAdDays" type="number" min="1" max="365" value="7" style="width:100%;padding:10px;border:1px solid #e5ebe8;border-radius:10px"></label>'+
+  '<button type="button" class="chip active" id="homepageAdAdd" '+(businessesList.length?'':'disabled')+'>Добавить / продлить рекламу</button><p id="homepageAdStatus" class="meta" aria-live="polite"></p></div>'+
+  '<h3>Текущая очередь</h3><div id="homepageAdQueue"></div>';
+ const queue=$('#homepageAdQueue');
+ const now=Date.now();
+ const active=ads.filter(a=>new Date(a.paid_start_at).getTime()<=now&&new Date(a.paid_end_at).getTime()>now);
+ if(!active.length)queue.innerHTML='<p class="meta">Активных размещений пока нет.</p>';
+ else active.sort((a,b)=>a.display_order-b.display_order).forEach(a=>{
+  const business=businessesList.find(b=>b.id===a.business_id);
+  const row=document.createElement('div');row.className='notice';row.style.margin='8px 0';
+  const name=document.createElement('b');name.textContent=a.display_order+'. '+(business?.name||'Организация');row.append(name);
+  const expiry=document.createElement('p');expiry.className='meta';expiry.textContent='Оплачено до: '+new Date(a.paid_end_at).toLocaleString('ru-RU');row.append(expiry);
+  const remove=document.createElement('button');remove.type='button';remove.className='chip';remove.textContent='Убрать с главного экрана';remove.onclick=async()=>{remove.disabled=true;try{const {error}=await supabaseClient.from('homepage_ad_placements').delete().eq('id',a.id);if(error)throw error;await loadAdminHomepageAds()}catch(e){remove.disabled=false;qaydaAlert('Не удалось убрать рекламу: '+e.message)}};row.append(remove);queue.append(row);
+ });
+ $('#homepageAdAdd').onclick=async()=>{
+  const id=$('#homepageAdBusiness').value,days=Number($('#homepageAdDays').value),button=$('#homepageAdAdd'),status=$('#homepageAdStatus');
+  if(!id){status.textContent='Выберите организацию.';return}
+  if(!Number.isInteger(days)||days<1||days>365){status.textContent='Укажите срок от 1 до 365 дней.';return}
+  button.disabled=true;status.textContent='Сохраняем размещение…';
+  try{const {error}=await supabaseClient.rpc('qayda_admin_set_homepage_ad',{p_business_id:id,p_paid_days:days});if(error)throw error;status.textContent='Реклама добавлена в очередь на главном экране.';await loadAdminHomepageAds()}
+  catch(e){status.textContent='Не удалось добавить рекламу: '+(e?.message||'ошибка')}
+  finally{const b=$('#homepageAdAdd');if(b)b.disabled=false}
+ };
+}
 function setupAdminPanel(){
  setAdminNav('loadPending');
  $('#saveAdminPassword').onclick=async()=>{
@@ -4350,6 +4388,7 @@ function setupAdminPanel(){
  $('#loadAdmins').onclick=runAdminSection(loadAdminManagement,'администраторы');$('#loadJournal').onclick=runAdminSection(loadAdminJournal,'журнал');
  $('#loadTerms').onclick=runAdminSection(loadAdminTerms,'оферта');
  $('#loadBranding').onclick=runAdminSection(loadFestiveBranding,'праздничное оформление');
+ $('#loadHomepageAds').onclick=runAdminSection(loadAdminHomepageAds,'реклама на главном экране');
 }
 
 async function addBusiness(ev){
