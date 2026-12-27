@@ -2875,7 +2875,6 @@ function renderHomepageAds(){
   }else{const empty=document.createElement('div');empty.className='catalog-cover catalog-cover-empty';empty.textContent='Фото пока нет';media.append(empty)}
   card.append(media);
   const title=document.createElement('h3');title.className='catalog-name';title.dataset.noTranslate='true';title.textContent=ad.business_name||b.name||'';card.append(title);
-  if(ad.business_description||b.description){const desc=document.createElement('p');desc.className='meta';desc.style.padding='0 8px 8px';desc.textContent=ad.business_description||b.description;card.append(desc)}
   card.addEventListener('click',()=>openPublicBusiness(b));
   card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPublicBusiness(b)}});
   root.append(card);
