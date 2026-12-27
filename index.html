@@ -4074,7 +4074,7 @@ async function openOwnerBusinessEditor(id,items){
  if(serviceResult.error||photoResult.error){root.textContent='Не удалось загрузить разделы карточки: '+(serviceResult.error||photoResult.error).message;return}
  const services=serviceResult.data||[],photos=photoResult.data||[];
  const signedPhotos=await Promise.all(photos.map(async p=>{const r=await supabaseClient.storage.from('business-photos').createSignedUrl(p.storage_path,1800);return {...p,signed_url:r.data?.signedUrl||null}}));
- const photoHtml=signedPhotos.map(p=>'<div class="notice" style="margin:7px 0;display:flex;gap:10px;align-items:center">'+(p.signed_url?'<img src="'+safeText(p.signed_url)+'" alt="Фото организации" style="width:76px;height:64px;object-fit:cover;border-radius:8px">':'')+'<div style="flex:1"><b>'+safeText(({pending:'Ожидает проверки',approved:'Одобрено',rejected:'Отклонено'}[p.status]||p.status))+'</b>'+(p.rejection_reason?'<p class="meta">'+safeText(p.rejection_reason)+'</p>':'')+(p.is_primary?'<p class="meta">Главное фото</p>':'')+'</div>'+(p.status==='pending'?'<button class="chip" data-owner-photo-delete="'+p.id+'">Удалить</button>':'')+'</div>').join('')||'<p class="meta">Фотографий пока нет.</p>';
+ const photoHtml=signedPhotos.map(p=>'<div class="notice" style="margin:7px 0;display:flex;gap:10px;align-items:center">'+(p.signed_url?'<img src="'+safeText(p.signed_url)+'" alt="Фото организации" style="width:76px;height:64px;object-fit:cover;border-radius:8px">':'')+'<div style="flex:1"><b>'+safeText(({pending:'Ожидает проверки',approved:'Одобрено',rejected:'Отклонено'}[p.status]||p.status))+'</b>'+(p.rejection_reason?'<p class="meta">'+safeText(p.rejection_reason)+'</p>':'')+(p.is_primary?'<p class="meta">Главное фото</p>':'')+'</div>'+(p.status==='approved'&&!p.is_primary?'<button class="chip active" data-owner-photo-primary="'+p.id+'">Сделать главным</button>':'')+(p.status==='pending'?'<button class="chip" data-owner-photo-delete="'+p.id+'">Удалить</button>':'')+'</div>').join('')||'<p class="meta">Фотографий пока нет.</p>';
  const branchHtml=branches.map((x,i)=>'<div class="notice" style="margin:7px 0"><b>'+(i===0?'Основной адрес':'Филиал '+(i+1))+'</b><p class="meta">'+safeText(x.city||'Шымкент')+' · '+safeText(x.address)+' · '+safeText(x.phone||'Телефон не указан')+'</p>'+(i>0?'<button class="chip" data-owner-branch-edit="'+x.id+'">Изменить</button> <button class="chip" data-owner-branch-delete="'+x.id+'">Удалить филиал</button>':'')+'</div>').join('');
  const serviceHtml=services.map(x=>'<div class="notice" style="margin:7px 0"><b>'+safeText(x.name)+'</b> · '+safeText(x.price??'Цена не указана')+(x.description?'<p class="meta">'+safeText(x.description)+'</p>':'')+'<button class="chip" data-owner-service-edit="'+x.id+'">Изменить</button> <button class="chip" data-owner-service-delete="'+x.id+'">Удалить</button></div>').join('')||'<p class="meta">Услуг и товаров пока нет.</p>';
  root.innerHTML='<div class="card"><h3 style="margin-top:0">Страница организации</h3>'+(decisionReason?'<div class="notice"><b>Комментарий администратора:</b> '+safeText(decisionReason)+'</div>':'')+
@@ -4250,6 +4250,16 @@ $('#ownerUploadPhoto').onclick=async()=>{
    $('#ownerPhotoStatus').textContent='Неожиданная ошибка загрузки фото: '+(e?.message||'проверьте соединение и повторите попытку.');
   }finally{button.disabled=false}
  };
+ root.querySelectorAll('[data-owner-photo-primary]').forEach(btn=>btn.onclick=async()=>{
+  if(!qaydaConfirm('Сделать эту одобренную фотографию главной?'))return;
+  btn.disabled=true;
+  try{
+   const result=await supabaseClient.rpc('owner_set_primary_business_photo',{p_photo_id:btn.dataset.ownerPhotoPrimary});
+   if(result.error){qaydaAlert('Не удалось назначить главное фото: '+result.error.message);return}
+   await refreshOwnerBusinessEditor(id);
+  }catch(e){qaydaAlert('Ошибка назначения главного фото: '+(e?.message||'проверьте соединение.'))}
+  finally{btn.disabled=false}
+ });
  root.querySelectorAll('[data-owner-photo-delete]').forEach(btn=>btn.onclick=async()=>{
   if(!qaydaConfirm('Удалить фотографию, которая ещё ожидает проверки?'))return;
   const photo=photos.find(p=>p.id===btn.dataset.ownerPhotoDelete);if(!photo)return;
