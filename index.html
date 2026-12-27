@@ -2830,7 +2830,7 @@ function openPublicBusiness(b){
 }
 function renderBusinesses(){
  const q=$('#q').value.trim().toLowerCase();
- const list=businesses.filter(b=>(selected==='all'||b.category_id===selected)&&(!q||[b.name,b.description,...(b.branches||[]).flatMap(x=>[x.city,x.address])].some(x=>(x||'').toLowerCase().includes(q))));
+ const list=businesses.filter(b=>(selected==='all'||b.category_id===selected)&&(!q||[b.name,b.description,b.phone,...(b.branches||[]).flatMap(x=>[x.city,x.address,x.phone])].some(x=>(x||'').toLowerCase().includes(q))));
  const root=$('#cards');root.innerHTML='';
  if(!list.length){root.innerHTML='<div class="notice">Пока нет организаций по этому запросу. Попробуйте другую категорию или поиск.</div>';return}
  list.forEach(b=>{
