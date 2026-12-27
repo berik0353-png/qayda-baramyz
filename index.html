@@ -3188,18 +3188,33 @@ async function showAuth(session){
      $('#ownerCabinetHeading').style.display='none';
      $('#ownerCabinetIntro').style.display='none';
    }else if(admin?.role==='admin'){
-     $('#loadTerms').style.display='none';
-     $('#loadEntrepreneurs').style.display='none';
      setupAdminPanel();
      $('#adminTitle').textContent='Панель администратора';
-     $('#adminMessage').textContent='Обычный администратор: заявки, организации, категории, фотографии и статистика. Доступ к профилям предпринимателей, администраторам, журналу и оферте закрыт.';
-     $('#loadAdmins').style.display='none';
-     $('#loadJournal').style.display='none';
-     $('#loadBranding').style.display='none';
-     $('#loadAdminOverview').style.display='inline-block';
+     $('#adminMessage').textContent='Разделы отображаются согласно разрешениям, выданным главным администратором.';
+     ['loadTerms','loadEntrepreneurs','loadAdmins','loadJournal','loadBranding','loadAdminOverview'].forEach(id=>{const el=$('#'+id);if(el)el.style.display='none'});
      $('#adminArea').style.display='block';
      $('#ownerArea').style.display='none';
-     await loadAdminOverview();
+     const permissionResult=await supabaseClient.rpc('qayda_admin_get_permissions',{p_user_id:user.id});
+     if(permissionResult.error)throw new Error('Не удалось загрузить разрешения администратора: '+permissionResult.error.message);
+     const permissions=new Set((permissionResult.data||[]).map(x=>x.permission_key));
+     const navPermissions={
+      loadPending:'business_review',loadDirectory:'business_review',
+      loadCategories:'category_management',loadStats:'statistics_view',
+      loadPhotos:'photo_moderation',loadHomepageAds:'advertising_management'
+     };
+     let firstAllowed=null;
+     Object.entries(navPermissions).forEach(([id,key])=>{
+      const el=$('#'+id);if(!el)return;
+      const allowed=permissions.has(key);el.style.display=allowed?'inline-block':'none';
+      if(allowed&&!firstAllowed)firstAllowed=id;
+     });
+     $('#loadAdminOverview').style.display='none';
+     if(firstAllowed){
+      const loaders={loadPending:loadPending,loadDirectory:loadAdminDirectory,loadCategories:loadAdminCategories,loadStats:loadAdminStats,loadPhotos:loadAdminPhotos,loadHomepageAds:loadAdminHomepageAds};
+      await loaders[firstAllowed]();
+     }else{
+      adminMessage('<h3>Доступ пока не назначен</h3><p>Главный администратор ещё не выдал разрешения на рабочие разделы. Обратитесь к нему для настройки доступа.</p>');
+     }
    }else{
      $('#businessForm').style.display='grid';
      $('#ownerArea').style.display='block';
