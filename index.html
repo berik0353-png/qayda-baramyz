@@ -2819,10 +2819,12 @@ function openPublicBusiness(b){
   return '<article class="notice" style="margin:8px 0"><b>'+(branches.length>1?'Филиал '+(i+1):'Адрес')+'</b><p>'+safeText(address||'Адрес не указан')+'</p>'+(branchPhone?'<p><b>Телефон филиала:</b> <a class="phone" href="tel:'+safeText(branchPhoneHref)+'">'+safeText(branchPhone)+'</a></p>':'')+(address?'<a class="phone" href="'+maps+'" target="_blank" rel="noopener noreferrer">Построить маршрут</a>':'')+'</article>';
  }).join('');
  const phone=String(b.phone||'').trim(),phoneHref=phone.replace(/[^0-9+]/g,'');
+ const publicContactName=String(b.public_contact_name||'').trim(),publicContactPhone=String(b.public_contact_phone||'').trim(),publicContactEmail=String(b.public_contact_email||'').trim();
+ const publicContactHtml=(publicContactName||publicContactPhone||publicContactEmail)?'<section class="notice" style="margin:10px 0"><h3>Контакты для посетителей</h3>'+(publicContactName?'<p><b>Контактное лицо:</b> '+safeText(publicContactName)+'</p>':'')+(publicContactPhone?'<p><b>Телефон:</b> <a class="phone" href="tel:'+safeText(publicContactPhone.replace(/[^0-9+]/g,''))+'">'+safeText(publicContactPhone)+'</a></p>':'')+(publicContactEmail?'<p><b>Почта:</b> <a class="phone" href="mailto:'+safeText(publicContactEmail)+'">'+safeText(publicContactEmail)+'</a></p>':'')+'</section>':'';
  const category=categories.find(x=>x.id===b.category_id);
  root.innerHTML='<div style="padding-top:28px"><p class="tag">'+safeText(category?qaydaCategoryName(category):'Организация')+'</p><h2 id="businessDetailTitle">'+safeText(b.name||'')+'</h2>'+
  (b.description?'<h3>Описание</h3><p class="desc" style="white-space:pre-wrap">'+safeText(b.description)+'</p>':'')+
- (phone?'<p><b>Телефон:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+
+ (phone?'<p><b>Телефон:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+publicContactHtml+
  (addresses?'<h3>Адреса</h3>'+addresses:'<p class="meta">Адрес пока не указан.</p>')+
  '<button type="button" class="chip" id="businessDetailDone">Закрыть</button></div>';
  modal.style.display='flex';
