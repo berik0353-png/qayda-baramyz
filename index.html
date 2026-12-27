@@ -4527,72 +4527,41 @@ function setupAdminPanel(){
 
 async function addBusiness(ev){
   ev.preventDefault();
-
-  const { data: { user }, error: userError } = await supabaseClient.auth.getUser();
-  if (userError) {
-    $('#formStatus').textContent = 'Ошибка проверки аккаунта: ' + userError.message;
+  const button=$('#submitBusiness'),status=$('#formStatus');
+  const name=$('#bizName').value.trim();
+  const category_id=$('#bizCategory').value||null;
+  const address=$('#bizAddress').value.trim();
+  const phone=$('#bizPhone').value.trim();
+  const description=$('#bizDescription').value.trim();
+  if(!name||!category_id||!address){
+    status.textContent='Заполните название, категорию и адрес.';
     return;
   }
-  if (!user) {
-    $('#formStatus').textContent = 'Сначала войдите.';
+  if(name.length>120||address.length>250||description.length>1500||phone.length>40){
+    status.textContent='Проверьте длину полей: название до 120, адрес до 250, описание до 1500, телефон до 40 символов.';
     return;
   }
-
-  const name = $('#bizName').value.trim();
-  const category_id = $('#bizCategory').value;
-  const address = $('#bizAddress').value.trim();
-  const phone = $('#bizPhone').value.trim();
-
-  if (!name || !category_id || !address) {
-    $('#formStatus').textContent = 'Заполните обязательные поля.';
-    return;
-  }
-
-  $('#submitBusiness').disabled = true;
-  $('#formStatus').textContent = 'Сохраняем заявку…';
-
-  try {
-    const { data: biz, error: bizError } = await supabaseClient
-      .from('businesses')
-      .insert({
-        owner_id: user.id,
-        category_id,
-        name,
-        description: $('#bizDescription').value.trim() || null,
-        phone: phone || null,
-        status: 'pending'
-      })
-      .select('id')
-      .single();
-
-    if (bizError) throw bizError;
-
-    const { error: branchError } = await supabaseClient
-      .from('branches')
-      .insert({
-        business_id: biz.id,
-        city: 'Шымкент',
-        city_id: '8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',
-        address,
-        phone: phone || null
-      });
-
-    if (branchError) {
-      $('#formStatus').textContent =
-        'Организация создана, но филиал не сохранён. Сообщение: ' +
-        branchError.message +
-        '. Не отправляйте заявку повторно — сообщите администратору.';
-      return;
-    }
-
-    $('#formStatus').textContent =
-      'Заявка и адрес успешно сохранены. Ожидайте проверки администратора.';
+  button.disabled=true;
+  status.textContent='Сохраняем заявку и адрес…';
+  try{
+    const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+    if(userError||!user)throw new Error(userError?.message||'Сначала войдите в аккаунт.');
+    const {data:businessId,error}=await supabaseClient.rpc('owner_submit_business_application',{
+      p_name:name,
+      p_category_id:category_id,
+      p_description:description||null,
+      p_phone:phone||null,
+      p_address:address
+    });
+    if(error)throw error;
+    if(!businessId)throw new Error('Сервер не подтвердил создание заявки.');
+    status.textContent='Заявка и адрес успешно сохранены. Ожидайте проверки администратора.';
     $('#businessForm').reset();
-    $('#bizCity').value = 'Шымкент';
-  } catch (e) {
-    $('#formStatus').textContent = 'Ошибка: ' + (e.message || 'не удалось сохранить заявку');
-  } finally {
-    $('#submitBusiness').disabled = false;
+    $('#bizCity').value='Шымкент';
+  }catch(e){
+    status.textContent='Не удалось сохранить заявку: '+(e?.message||'проверьте соединение и попробуйте ещё раз.');
+  }finally{
+    button.disabled=false;
   }
 }
 function setupOwner(){
