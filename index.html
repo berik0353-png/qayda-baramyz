@@ -4047,6 +4047,15 @@ async function loadOwnerBusinesses(){
  root.innerHTML=data.map(b=>{const reason=b.status==='rejected'?b.rejection_reason:b.correction_reason;const first=(b.branches||[]).slice().sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0))[0];return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText(first?.address||'Адрес не указан')+'</p>'+(reason?'<p class="meta"><b>Комментарий администратора:</b> '+safeText(reason)+'</p>':'')+(b.reviewed_at?'<p class="meta">Последнее решение: '+new Date(b.reviewed_at).toLocaleString(qaydaDateLocale())+'</p>':'')+'<button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button></article>'}).join('');
  root.querySelectorAll('[data-owner-edit]').forEach(btn=>btn.onclick=()=>openOwnerBusinessEditor(btn.dataset.ownerEdit,data));
 }
+async function refreshOwnerBusinessEditor(id){
+ const userResult=await supabaseClient.auth.getUser(),user=userResult.data?.user;
+ if(userResult.error||!user){const root=$('#ownerEditor');if(root)root.textContent='Сессия завершена. Войдите снова.';return}
+ const {data,error}=await supabaseClient.from('businesses')
+  .select('id,name,description,phone,promotion_text,status,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone,created_at)')
+  .eq('id',id).eq('owner_id',user.id).maybeSingle();
+ if(error||!data){const root=$('#ownerEditor');if(root)root.textContent='Не удалось обновить карточку организации: '+(error?.message||'запись не найдена или нет доступа.');return}
+ await openOwnerBusinessEditor(id,[data]);
+}
 async function openOwnerBusinessEditor(id,items){
  const b=items.find(x=>x.id===id);if(!b)return;
  const root=$('#ownerEditor');if(!root)return;
@@ -4096,10 +4105,14 @@ async function openOwnerBusinessEditor(id,items){
  $('#ownerAddBranch').onclick=async()=>{
   const address=$('#ownerNewBranchAddress').value.trim(),phone=$('#ownerNewBranchPhone').value.trim(),button=$('#ownerAddBranch');
   if(!address){$('#ownerBranchStatus').textContent='Укажите адрес филиала.';return}
-  button.disabled=true;
-  const r=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null});
-  if(r.error){$('#ownerBranchStatus').textContent='Не удалось добавить филиал: '+r.error.message;button.disabled=false;return}
-  $('#ownerBranchStatus').textContent='Филиал добавлен.';await openOwnerBusinessEditor(id,items);
+  button.disabled=true;$('#ownerBranchStatus').textContent='Добавляем филиал…';
+  try{
+   const r=await supabaseClient.from('branches').insert({business_id:id,city:'Шымкент',city_id:'8d7ef039-8dad-4f79-9ceb-dfd2e39cd5a7',address,phone:phone||null});
+   if(r.error){$('#ownerBranchStatus').textContent='Не удалось добавить филиал: '+r.error.message;return}
+   await loadOwnerBusinesses();await refreshOwnerBusinessEditor(id);
+  }catch(e){
+   $('#ownerBranchStatus').textContent='Неожиданная ошибка: '+(e?.message||'проверьте соединение и повторите попытку.');
+  }finally{button.disabled=false}
  };
  root.querySelectorAll('[data-owner-branch-edit]').forEach(btn=>btn.onclick=async()=>{
   const x=branches.find(v=>v.id===btn.dataset.ownerBranchEdit);if(!x)return;
@@ -4108,13 +4121,13 @@ async function openOwnerBusinessEditor(id,items){
   if(!address.trim()){qaydaAlert('Адрес не может быть пустым.');return}
   const r=await supabaseClient.from('branches').update({address:address.trim(),phone:phone.trim()||null}).eq('id',x.id);
   if(r.error){qaydaAlert('Не удалось изменить филиал: '+r.error.message);return}
-  await openOwnerBusinessEditor(id,items);
+  await refreshOwnerBusinessEditor(id);
  });
  root.querySelectorAll('[data-owner-branch-delete]').forEach(btn=>btn.onclick=async()=>{
   if(!qaydaConfirm('Удалить этот дополнительный филиал?'))return;
   const r=await supabaseClient.from('branches').delete().eq('id',btn.dataset.ownerBranchDelete);
   if(r.error){qaydaAlert('Не удалось удалить филиал: '+r.error.message);return}
-  await openOwnerBusinessEditor(id,items);
+  await refreshOwnerBusinessEditor(id);
  });
  if(branches.length){
   const dayNames=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
@@ -4149,7 +4162,7 @@ async function openOwnerBusinessEditor(id,items){
   const button=$('#ownerAddService');button.disabled=true;
   const r=await supabaseClient.from('services').insert({business_id:id,name,price:price===''?null:Number(price),description:description||null});
   if(r.error){$('#ownerServiceStatus').textContent='Не удалось добавить услугу: '+r.error.message;button.disabled=false;return}
-  await openOwnerBusinessEditor(id,items);
+  await refreshOwnerBusinessEditor(id);
  };
  root.querySelectorAll('[data-owner-service-edit]').forEach(btn=>btn.onclick=async()=>{
   const x=services.find(v=>v.id===btn.dataset.ownerServiceEdit);if(!x)return;
@@ -4159,13 +4172,13 @@ async function openOwnerBusinessEditor(id,items){
   if(!name.trim()||(price.trim()!==''&&(!Number.isFinite(Number(price))||Number(price)<0))){qaydaAlert('Проверьте название и цену.');return}
   const r=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',x.id);
   if(r.error){qaydaAlert('Не удалось изменить услугу: '+r.error.message);return}
-  await openOwnerBusinessEditor(id,items);
+  await refreshOwnerBusinessEditor(id);
  });
  root.querySelectorAll('[data-owner-service-delete]').forEach(btn=>btn.onclick=async()=>{
   if(!qaydaConfirm('Удалить эту услугу или товар?'))return;
   const r=await supabaseClient.from('services').delete().eq('id',btn.dataset.ownerServiceDelete);
   if(r.error){qaydaAlert('Не удалось удалить услугу: '+r.error.message);return}
-  await openOwnerBusinessEditor(id,items);
+  await refreshOwnerBusinessEditor(id);
  });
  $('#ownerUploadPhoto').onclick=async()=>{
   const file=$('#ownerPhotoFile').files[0],button=$('#ownerUploadPhoto');
@@ -4184,7 +4197,7 @@ async function openOwnerBusinessEditor(id,items){
     const cleanup=await bucket.remove([path]);
     $('#ownerPhotoStatus').textContent='Не удалось сохранить запись фото: '+ins.error.message+(cleanup.error?' Файл остался в хранилище.':' Загруженный файл удалён.');return;
    }
-   $('#ownerPhotoStatus').textContent='Фото загружено и отправлено на проверку.';await openOwnerBusinessEditor(id,items);
+   $('#ownerPhotoStatus').textContent='Фото загружено и отправлено на проверку.';await refreshOwnerBusinessEditor(id);
   }catch(e){
    $('#ownerPhotoStatus').textContent='Неожиданная ошибка загрузки фото: '+(e?.message||'проверьте соединение и повторите попытку.');
   }finally{button.disabled=false}
@@ -4196,7 +4209,7 @@ async function openOwnerBusinessEditor(id,items){
   if(del.error){qaydaAlert('Не удалось удалить фото: '+del.error.message);return}
   const storage=await supabaseClient.storage.from('business-photos').remove([photo.storage_path]);
   if(storage.error)qaydaAlert('Запись удалена, но файл в хранилище не удалось удалить: '+storage.error.message);
-  await openOwnerBusinessEditor(id,items);
+  await refreshOwnerBusinessEditor(id);
  });
 }
 function setupAdminPanel(){
