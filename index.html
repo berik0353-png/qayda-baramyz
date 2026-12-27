@@ -4421,6 +4421,44 @@ $('#saveOwnerWorkingHours').onclick=async()=>{
  catch(e){status.textContent='Неожиданная ошибка сохранения графика: '+(e?.message||'проверьте соединение.')}
  finally{button.disabled=false}
 };
+$('#ownerAddService').onclick=async()=>{
+ const name=$('#ownerServiceName').value.trim(),priceRaw=$('#ownerServicePrice').value,description=$('#ownerServiceDescription').value.trim(),button=$('#ownerAddService'),status=$('#ownerServiceStatus');
+ if(!name){status.textContent='Введите название услуги или товара.';return}
+ if(name.length>120||description.length>1000){status.textContent='Название — до 120 символов, описание — до 1000.';return}
+ if(priceRaw!==''&&(!Number.isFinite(Number(priceRaw))||Number(priceRaw)<0)){status.textContent='Цена должна быть числом не меньше нуля.';return}
+ button.disabled=true;status.textContent='Добавляем…';
+ try{
+  const result=await supabaseClient.from('services').insert({business_id:id,name,price:priceRaw===''?null:Number(priceRaw),description:description||null}).select('id').maybeSingle();
+  if(result.error||!result.data)throw result.error||new Error('Запись не создана.');
+  await refreshOwnerBusinessEditor(id);
+ }catch(e){status.textContent='Не удалось добавить услугу: '+(e?.message||'проверьте соединение.')}
+ finally{button.disabled=false}
+};
+root.querySelectorAll('[data-owner-service-edit]').forEach(btn=>btn.onclick=async()=>{
+ const item=services.find(x=>x.id===btn.dataset.ownerServiceEdit);if(!item)return;
+ const name=qaydaPrompt('Название услуги или товара',item.name||'');if(name===null)return;
+ const price=qaydaPrompt('Цена (оставьте пустым, если цена не указана)',item.price??'');if(price===null)return;
+ const description=qaydaPrompt('Описание',item.description||'');if(description===null)return;
+ if(!name.trim()||name.trim().length>120||description.length>1000){qaydaAlert('Название обязательно (до 120 символов), описание — до 1000.');return}
+ if(price.trim()!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){qaydaAlert('Цена должна быть числом не меньше нуля.');return}
+ btn.disabled=true;
+ try{
+  const result=await supabaseClient.from('services').update({name:name.trim(),price:price.trim()===''?null:Number(price),description:description.trim()||null}).eq('id',item.id).eq('business_id',id).select('id').maybeSingle();
+  if(result.error||!result.data)throw result.error||new Error('Услуга не найдена или недоступна.');
+  await refreshOwnerBusinessEditor(id);
+ }catch(e){qaydaAlert('Не удалось изменить услугу: '+(e?.message||'проверьте соединение.'))}
+ finally{btn.disabled=false}
+});
+root.querySelectorAll('[data-owner-service-delete]').forEach(btn=>btn.onclick=async()=>{
+ if(!qaydaConfirm('Удалить эту услугу или товар?'))return;
+ btn.disabled=true;
+ try{
+  const result=await supabaseClient.from('services').delete().eq('id',btn.dataset.ownerServiceDelete).eq('business_id',id).select('id').maybeSingle();
+  if(result.error||!result.data)throw result.error||new Error('Запись уже удалена или недоступна.');
+  await refreshOwnerBusinessEditor(id);
+ }catch(e){qaydaAlert('Не удалось удалить услугу: '+(e?.message||'проверьте соединение.'))}
+ finally{btn.disabled=false}
+});
 $('#ownerUploadPhoto').onclick=async()=>{
   const file=$('#ownerPhotoFile').files[0],button=$('#ownerUploadPhoto');
   if(!file){$('#ownerPhotoStatus').textContent='Сначала выберите фотографию.';return}
