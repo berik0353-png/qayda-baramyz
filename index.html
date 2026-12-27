@@ -132,6 +132,10 @@ const QAYDA_TRANSLATIONS={
     "Ұйым құру",
     "Create organization"
   ],
+  "Перерыв:": [
+    "Үзіліс:",
+    "Break:"
+  ],
   "График работы филиала": [
     "Филиалдың жұмыс кестесі",
     "Branch opening hours"
@@ -4227,7 +4231,7 @@ async function openOwnerBusinessEditor(id,items){
    const r=await supabaseClient.from('branch_working_hours').select('day_of_week,is_day_off,is_24_hours,opens_at,closes_at,break_start,break_end').eq('branch_id',branchId).order('day_of_week');
    if(r.error){$('#ownerWorkingHours').textContent='Не удалось загрузить график: '+r.error.message;return}
    const map=Object.fromEntries((r.data||[]).map(x=>[x.day_of_week,x]));
-   $('#ownerWorkingHours').innerHTML=dayNames.map((day,i)=>{const d=(i+1)%7,h=map[d]||{};return '<div class="notice" style="margin:6px 0;padding:9px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label><input type="checkbox" data-owner-hours-off="'+d+'" '+(h.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-owner-hours-24="'+d+'" '+(h.is_24_hours?'checked':'')+'> 24/7</label><input type="time" data-owner-hours-open="'+d+'" value="'+safeText((h.opens_at||'09:00').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" data-owner-hours-close="'+d+'" value="'+safeText((h.closes_at||'18:00').slice(0,5))+'" style="padding:7px;width:110px"><input type="time" aria-label="Перерыв с" title="Перерыв с" data-owner-hours-break-open="'+d+'" value="'+safeText((h.break_start||'').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" aria-label="Перерыв до" title="Перерыв до" data-owner-hours-break-close="'+d+'" value="'+safeText((h.break_end||'').slice(0,5))+'" style="padding:7px;width:110px"></div></div>'}).join('');
+   $('#ownerWorkingHours').innerHTML=dayNames.map((day,i)=>{const d=(i+1)%7,h=map[d]||{};return '<div class="notice" style="margin:6px 0;padding:9px"><b>'+day+'</b><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label><input type="checkbox" data-owner-hours-off="'+d+'" '+(h.is_day_off?'checked':'')+'> Выходной</label><label><input type="checkbox" data-owner-hours-24="'+d+'" '+(h.is_24_hours?'checked':'')+'> 24/7</label><input type="time" data-owner-hours-open="'+d+'" value="'+safeText((h.opens_at||'09:00').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" data-owner-hours-close="'+d+'" value="'+safeText((h.closes_at||'18:00').slice(0,5))+'" style="padding:7px;width:110px"><span>Перерыв:</span><input type="time" aria-label="Перерыв с" title="Перерыв с" data-owner-hours-break-open="'+d+'" value="'+safeText((h.break_start||'').slice(0,5))+'" style="padding:7px;width:110px"><span>—</span><input type="time" aria-label="Перерыв до" title="Перерыв до" data-owner-hours-break-close="'+d+'" value="'+safeText((h.break_end||'').slice(0,5))+'" style="padding:7px;width:110px"></div></div>'}).join('');
    document.querySelectorAll('[data-owner-hours-off]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-owner-hours-24="'+el.dataset.ownerHoursOff+'"]').checked=false});
    document.querySelectorAll('[data-owner-hours-24]').forEach(el=>el.onchange=()=>{if(el.checked)document.querySelector('[data-owner-hours-off="'+el.dataset.ownerHours24+'"]').checked=false});
   };
