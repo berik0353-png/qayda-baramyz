@@ -3986,41 +3986,20 @@ async function loadAdminOverview(){
 async function loadAdminStats(){
  setAdminNav('loadStats');
  adminMessage('Загружаем статистику…');
- const {data:{user},error:userError}=await supabaseClient.auth.getUser();
- if(userError||!user){adminMessage('Не удалось подтвердить аккаунт администратора.');return}
- const {data:currentAdmin,error:roleError}=await supabaseClient.from('admins')
-  .select('role,is_active').eq('user_id',user.id).maybeSingle();
- if(roleError||!currentAdmin||currentAdmin.is_active===false||!['admin','super_admin'].includes(currentAdmin.role)){
-  adminMessage('Недостаточно прав для просмотра статистики.');return;
- }
- const isSuperAdmin=currentAdmin.role==='super_admin';
- const statuses=['active','pending','needs_changes','rejected','archived'];
- const requests=await Promise.all([
-  ...statuses.map(status=>supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status',status)),
-  supabaseClient.from('categories').select('id',{count:'exact',head:true}),
-  supabaseClient.from('business_photos').select('id',{count:'exact',head:true}),
-  supabaseClient.from('branches').select('id',{count:'exact',head:true}),
-  supabaseClient.from('services').select('id',{count:'exact',head:true}),
-  supabaseClient.from('business_photos').select('id',{count:'exact',head:true}).eq('status','pending'),
-  supabaseClient.from('business_photos').select('id',{count:'exact',head:true}).eq('status','approved'),
-  supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status','active').or('is_owner_paused.is.null,is_owner_paused.eq.false'),
-  supabaseClient.from('businesses').select('id',{count:'exact',head:true}).eq('status','active').eq('is_owner_paused',true),
-  ...(isSuperAdmin?[
-   supabaseClient.from('entrepreneur_profiles').select('user_id',{count:'exact',head:true}),
-   supabaseClient.rpc('qayda_admin_list')
-  ]:[])
- ]);
- const failed=requests.find(x=>x.error);
- if(failed){adminMessage('Ошибка статистики: '+safeText(failed.error.message));return}
- const counts=Object.fromEntries(statuses.map((status,i)=>[status,requests[i].count||0]));
- const catCount=requests[5].count||0,photoCount=requests[6].count||0;
- const branchCount=requests[7].count||0,serviceCount=requests[8].count||0;
- const pendingPhotoCount=requests[9].count||0,approvedPhotoCount=requests[10].count||0;
- const visibleActiveCount=requests[11].count||0,pausedCount=requests[12].count||0;
- const privilegedCards=isSuperAdmin
-  ?'<article class="card"><b>Профили предпринимателей</b><h2>'+(requests[13].count||0)+'</h2></article><article class="card"><b>Администраторы</b><h2>'+((requests[14].data||[]).length)+'</h2></article>'
-  :'';
- adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><div class="cards"><article class="card"><b>Активные в каталоге</b><h2>'+visibleActiveCount+'</h2></article><article class="card"><b>На паузе владельцем</b><h2>'+pausedCount+'</h2></article><article class="card"><b>Ожидают проверки</b><h2>'+counts.pending+'</h2></article><article class="card"><b>Требуют исправлений</b><h2>'+counts.needs_changes+'</h2></article><article class="card"><b>Отклонены</b><h2>'+counts.rejected+'</h2></article><article class="card"><b>В архиве</b><h2>'+counts.archived+'</h2></article><article class="card"><b>Категории</b><h2>'+catCount+'</h2></article><article class="card"><b>Филиалы и адреса</b><h2>'+branchCount+'</h2></article><article class="card"><b>Услуги</b><h2>'+serviceCount+'</h2></article><article class="card"><b>Фотографии всего</b><h2>'+photoCount+'</h2></article><article class="card"><b>Фото ожидают проверки</b><h2>'+pendingPhotoCount+'</h2></article><article class="card"><b>Одобренные фото</b><h2>'+approvedPhotoCount+'</h2></article>'+privilegedCards+'</div>');
+ const {data,error}=await supabaseClient.rpc('qayda_admin_stats');
+ if(error){adminMessage('Недостаточно прав или ошибка загрузки статистики: '+safeText(error.message));return}
+ const d=data||{};
+ const cards=[
+  ['Активные в каталоге',d.active],['На паузе владельцем',d.paused],
+  ['Ожидают проверки',d.pending],['Требуют исправлений',d.needs_changes],
+  ['Отклонены',d.rejected],['В архиве',d.archived],
+  ['Категории',d.categories],['Филиалы и адреса',d.branches],
+  ['Услуги',d.services],['Фотографии всего',d.photos],
+  ['Фото ожидают проверки',d.pending_photos],['Одобренные фото',d.approved_photos]
+ ];
+ if(d.entrepreneurs!==null&&d.entrepreneurs!==undefined)cards.push(['Профили предпринимателей',d.entrepreneurs]);
+ if(d.admins!==null&&d.admins!==undefined)cards.push(['Администраторы',d.admins]);
+ adminMessage('<h3 style="margin-top:0">Статистика каталога</h3><div class="cards">'+cards.map(([label,value])=>'<article class="card"><b>'+label+'</b><h2>'+Number(value||0)+'</h2></article>').join('')+'</div>');
 }
 async function loadFestiveBranding(){
  setAdminNav('loadBranding');
