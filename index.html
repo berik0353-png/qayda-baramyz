@@ -2896,7 +2896,7 @@ async function openPublicBusiness(b){
   const address=[br.city||'Шымкент',br.address].filter(Boolean).join(', '),phone=String(br.phone||'').trim(),phoneHref=phone.replace(/[^0-9+]/g,'');
   const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address+', Казахстан');
   const branchHours=hours.filter(x=>x.branch_id===br.id);
-  const hoursHtml=branchHours.length?'<div style="margin-top:8px"><b>График работы</b><ul style="padding-left:20px;margin:5px 0">'+branchHours.map(x=>'<li>'+dayNames[Number(x.day_of_week)-1]+': '+(x.is_day_off?'Выходной':x.is_24_hours?'Круглосуточно':time(x.opens_at)+'–'+time(x.closes_at)+(x.break_start&&x.break_end?' (перерыв '+time(x.break_start)+'–'+time(x.break_end)+')':''))+'</li>').join('')+'</ul></div>':'';
+  const hoursHtml=branchHours.length?'<div style="margin-top:8px"><b>График работы</b><ul style="padding-left:20px;margin:5px 0">'+branchHours.map(x=>'<li>'+dayNames[Number(x.day_of_week)===0?6:Number(x.day_of_week)-1]+': '+(x.is_day_off?'Выходной':x.is_24_hours?'Круглосуточно':time(x.opens_at)+'–'+time(x.closes_at)+(x.break_start&&x.break_end?' (перерыв '+time(x.break_start)+'–'+time(x.break_end)+')':''))+'</li>').join('')+'</ul></div>':'';
   return '<article class="notice" style="margin:8px 0"><b>'+(branches.length>1?'Филиал '+(i+1):'Адрес')+'</b><p>'+safeText(address||'Адрес не указан')+'</p>'+(phone?'<p><b>Телефон филиала:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+hoursHtml+(address?'<a class="phone" href="'+maps+'" target="_blank" rel="noopener noreferrer">Построить маршрут</a>':'')+'</article>';
  }).join('');
  const phone=String(b.phone||'').trim(),phoneHref=phone.replace(/[^0-9+]/g,'');
