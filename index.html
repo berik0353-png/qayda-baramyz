@@ -3043,7 +3043,23 @@ async function init(){Object.assign(QAYDA_TRANSLATIONS,{
  "оферта":["оферта","terms","оферта"],
  "праздничное оформление":["мерекелік безендіру","festive branding","праздничное оформление"],
  "Временный файл очищен.":["Уақытша файл тазартылды.","Temporary file cleaned up.","Временный файл очищен."],
- "Фото загружено и отправлено на проверку.":["Фото жүктеліп, тексеруге жіберілді.","Photo uploaded and submitted for review.","Фото загружено и отправлено на проверку."]
+ "Фото загружено и отправлено на проверку.":["Фото жүктеліп, тексеруге жіберілді.","Photo uploaded and submitted for review.","Фото загружено и отправлено на проверку."],
+ "Показ в каталоге":["Каталогта көрсетіледі","Shown in catalog","Показывается в каталоге"],
+ "Показ в каталоге приостановлен":["Каталогтағы көрсетілім тоқтатылды","Catalog visibility paused","Показ в каталоге приостановлен"],
+ "Возобновить показ":["Көрсетілімді жалғастыру","Resume listing","Возобновить показ"],
+ "Временно скрыть из каталога":["Каталогтан уақытша жасыру","Temporarily hide from catalog","Временно скрыть из каталога"],
+ "Не удалось проверить аккаунт. Войдите снова.":["Аккаунтты тексеру мүмкін болмады. Қайта кіріңіз.","Could not verify account. Please sign in again.","Не удалось проверить аккаунт. Войдите снова."],
+ "Не удалось загрузить организации: ":["Ұйымдарды жүктеу мүмкін болмады: ","Could not load organizations: ","Не удалось загрузить организации: "],
+ "У вас пока нет добавленных организаций.":["Сіз әлі ұйым қоспадыңыз.","You have not added any organizations yet.","У вас пока нет добавленных организаций."],
+ "Адрес не указан":["Мекенжай көрсетілмеген","Address not specified","Адрес не указан"],
+ "Статус:":["Мәртебесі:","Status:","Статус:"],
+ "Комментарий администратора:":["Әкімші түсініктемесі:","Administrator comment:","Комментарий администратора:"],
+ "Ожидает проверки":["Тексеруді күтуде","Pending review","Ожидает проверки"],
+ "На проверке":["Тексерілуде","Under review","На проверке"],
+ "Деактивирована":["Өшірілген","Deactivated","Деактивирована"],
+ "В архиве":["Мұрағатта","Archived","В архиве"],
+ "Требует исправлений":["Түзетуді қажет етеді","Needs changes","Требует исправлений"],
+ "Активна":["Белсенді","Active","Активна"]
 });
 qaydaInitLanguage();if(!window.supabase){setStatus('Не загрузилась библиотека Supabase. Проверьте интернет и откройте сайт через веб-хостинг.');$('#categories').innerHTML='<span class="meta">Ожидает подключения</span>';$('#cards').innerHTML='<div class="notice">Настройки проекта уже встроены. Для подключения откройте сайт через интернет-хостинг, а не из ZIP-архива.</div>';return}if(!window.QAYDA_CONFIG||!QAYDA_CONFIG.url||!QAYDA_CONFIG.anonKey){setStatus('Не найдены настройки подключения.');return}
 supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();loadPublicFestiveBranding();try{const [cr,br,ar,mr]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,parent_id').order('name_ru'),supabaseClient.rpc('qayda_public_catalog'),supabaseClient.rpc('qayda_public_homepage_ads'),supabaseClient.rpc('qayda_public_catalog_filter_data')]);if(cr.error)throw cr.error;if(br.error)throw br.error;if(mr.error)throw mr.error;categories=cr.data||[];businesses=br.data||[];publicServicesByBusiness={};if(businesses.length){const sr=await supabaseClient.from('services').select('business_id,name,description').in('business_id',businesses.map(x=>x.id));if(!sr.error)(sr.data||[]).forEach(x=>{(publicServicesByBusiness[x.business_id]||(publicServicesByBusiness[x.business_id]=[])).push(x)})}publicFilterMeta={};(mr.data||[]).forEach(x=>{publicFilterMeta[x.business_id]=x;const b=businesses.find(y=>y.id===x.business_id);if(b){const byId=Object.fromEntries((x.branches||[]).map(z=>[z.id,z]));b.branches=(b.branches||[]).map(z=>({...z,...(byId[z.id]||{})}))}});homepageAds=ar.error?[]:(ar.data||[]);publicRatings={};if(businesses.length){const rr=await supabaseClient.rpc('qayda_public_rating_summary',{p_business_ids:businesses.map(x=>x.id)});if(!rr.error)(rr.data||[]).forEach(x=>publicRatings[x.business_id]=x)}renderHomepageAds();renderCategories();renderPublicFilters();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=qaydaCategoryName(c);sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
