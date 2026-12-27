@@ -2898,10 +2898,13 @@ async function openPublicBusiness(b){
  const time=v=>String(v||'').slice(0,5);
  const addresses=branches.map((br,i)=>{
   const address=[br.city||'Шымкент',br.address].filter(Boolean).join(', '),phone=String(br.phone||'').trim(),phoneHref=phone.replace(/[^0-9+]/g,'');
-  const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(address+', Казахстан');
+  const destination=Number.isFinite(Number(br.latitude))&&Number.isFinite(Number(br.longitude))&&br.latitude!==null&&br.longitude!==null?Number(br.latitude)+','+Number(br.longitude):address+', Казахстан';
+  const origin=visitorLocation? '&origin='+encodeURIComponent(visitorLocation.latitude+','+visitorLocation.longitude):'';
+  const carRoute='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(destination)+origin+'&travelmode=driving';
+  const walkRoute='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(destination)+origin+'&travelmode=walking';
   const branchHours=hours.filter(x=>x.branch_id===br.id);
   const hoursHtml=branchHours.length?'<div style="margin-top:8px"><b>График работы</b><ul style="padding-left:20px;margin:5px 0">'+branchHours.map(x=>'<li>'+dayNames[Number(x.day_of_week)===0?6:Number(x.day_of_week)-1]+': '+(x.is_day_off?'Выходной':x.is_24_hours?'Круглосуточно':time(x.opens_at)+'–'+time(x.closes_at)+(x.break_start&&x.break_end?' (перерыв '+time(x.break_start)+'–'+time(x.break_end)+')':''))+'</li>').join('')+'</ul></div>':'';
-  return '<article class="notice" style="margin:8px 0"><b>'+(branches.length>1?'Филиал '+(i+1):'Адрес')+'</b><p data-no-translate="true">'+safeText(address||'Адрес не указан')+'</p>'+(phone?'<p><b>Телефон филиала:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+hoursHtml+(address?'<a class="phone" href="'+maps+'" target="_blank" rel="noopener noreferrer">Построить маршрут</a>':'')+'</article>';
+  return '<article class="notice" style="margin:8px 0"><b>'+(branches.length>1?'Филиал '+(i+1):'Адрес')+'</b><p data-no-translate="true">'+safeText(address||'Адрес не указан')+'</p>'+(phone?'<p><b>Телефон филиала:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+hoursHtml+(address?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="chip active" href="'+carRoute+'" target="_blank" rel="noopener noreferrer">На автомобиле · маршрут и время</a><a class="chip" href="'+walkRoute+'" target="_blank" rel="noopener noreferrer">Пешком · маршрут и время</a></div>':'')+'</article>';
  }).join('');
  const phone=String(b.phone||'').trim(),phoneHref=phone.replace(/[^0-9+]/g,'');
  const publicContactName=String(b.public_contact_name||'').trim(),publicContactPhone=String(b.public_contact_phone||'').trim(),publicContactEmail=String(b.public_contact_email||'').trim();
