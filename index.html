@@ -4354,10 +4354,10 @@ $('#ownerUploadPhoto').onclick=async()=>{
  root.querySelectorAll('[data-owner-photo-delete]').forEach(btn=>btn.onclick=async()=>{
   if(!qaydaConfirm('Удалить фотографию, которая ещё ожидает проверки?'))return;
   const photo=photos.find(p=>p.id===btn.dataset.ownerPhotoDelete);if(!photo)return;
-  const del=await supabaseClient.from('business_photos').delete().eq('id',photo.id).eq('status','pending');
-  if(del.error){qaydaAlert('Не удалось удалить фото: '+del.error.message);return}
   const storage=await supabaseClient.storage.from('business-photos').remove([photo.storage_path]);
-  if(storage.error)qaydaAlert('Запись удалена, но файл в хранилище не удалось удалить: '+storage.error.message);
+  if(storage.error){qaydaAlert('Не удалось удалить файл из хранилища: '+storage.error.message+'. Запись фотографии сохранена; повторите попытку позже.');return}
+  const del=await supabaseClient.from('business_photos').delete().eq('id',photo.id).eq('status','pending');
+  if(del.error){qaydaAlert('Файл удалён, но запись фотографии не удалось удалить: '+del.error.message+'. Обновите карточку и повторите удаление, если запись останется.');return}
   await refreshOwnerBusinessEditor(id);
  });
 }
