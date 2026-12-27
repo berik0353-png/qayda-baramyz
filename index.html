@@ -4131,12 +4131,29 @@ async function loadOwnerBusinesses(){
  const userResult=await supabaseClient.auth.getUser();
  if(userResult.error||!userResult.data?.user){root.textContent='Не удалось проверить аккаунт. Войдите снова.';return}
  const {data,error}=await supabaseClient.from('businesses')
-  .select('id,name,description,phone,promotion_text,status,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone,created_at)')
+  .select('id,name,description,phone,promotion_text,status,is_owner_paused,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone,created_at)')
   .eq('owner_id',userResult.data.user.id).order('created_at',{ascending:false});
  if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
  if(!data?.length){root.textContent='У вас пока нет добавленных организаций.';return}
- root.innerHTML=data.map(b=>{const reason=b.status==='rejected'?b.rejection_reason:b.correction_reason;const first=(b.branches||[]).slice().sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0))[0];return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText(first?.address||'Адрес не указан')+'</p>'+(reason?'<p class="meta"><b>Комментарий администратора:</b> '+safeText(reason)+'</p>':'')+(b.reviewed_at?'<p class="meta">Последнее решение: '+new Date(b.reviewed_at).toLocaleString(qaydaDateLocale())+'</p>':'')+'<button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button></article>'}).join('');
+ root.innerHTML=data.map(b=>{
+  const reason=b.status==='rejected'?b.rejection_reason:b.correction_reason;
+  const first=(b.branches||[]).slice().sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0))[0];
+  const paused=Boolean(b.is_owner_paused);
+  const visibility=b.status==='active'?(paused?'Показ в каталоге приостановлен':'Показывается в каталоге'):'';
+  const toggle=b.status==='active'?'<button type="button" class="chip" data-owner-pause="'+b.id+'" data-paused="'+paused+'">'+(paused?'Возобновить показ':'Временно скрыть из каталога')+'</button>':'';
+  return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText(first?.address||'Адрес не указан')+'</p>'+(visibility?'<p class="meta">'+safeText(visibility)+'</p>':'')+(reason?'<p class="meta"><b>Комментарий администратора:</b> '+safeText(reason)+'</p>':'')+(b.reviewed_at?'<p class="meta">Последнее решение: '+new Date(b.reviewed_at).toLocaleString(qaydaDateLocale())+'</p>':'')+'<button class="chip active" data-owner-edit="'+b.id+'">Открыть страницу и редактировать</button> '+toggle+'</article>';
+ }).join('');
  root.querySelectorAll('[data-owner-edit]').forEach(btn=>btn.onclick=()=>openOwnerBusinessEditor(btn.dataset.ownerEdit,data));
+ root.querySelectorAll('[data-owner-pause]').forEach(btn=>btn.onclick=async()=>{
+  const paused=btn.dataset.paused==='true',nextPaused=!paused;
+  btn.disabled=true;
+  try{
+   const result=await supabaseClient.rpc('set_business_owner_paused',{p_business_id:btn.dataset.ownerPause,p_paused:nextPaused});
+   if(result.error){qaydaAlert('Не удалось изменить показ организации: '+result.error.message);return}
+   await loadOwnerBusinesses();
+  }catch(e){qaydaAlert('Ошибка изменения показа: '+(e?.message||'проверьте соединение.'))}
+  finally{btn.disabled=false}
+ });
 }
 async function refreshOwnerBusinessEditor(id){
  const userResult=await supabaseClient.auth.getUser(),user=userResult.data?.user;
