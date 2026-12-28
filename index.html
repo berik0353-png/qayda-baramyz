@@ -4452,6 +4452,7 @@ async function openOwnerBusinessEditor(id,items){
  if(userResult.error||!user){root.textContent='Сессия завершена. Войдите снова.';return}
  const branches=(b.branches||[]).slice().sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0));
  const primary=branches[0]||null;
+ branches.splice(1,branches.length-1,...qaydaSortByName(branches.slice(1),x=>x.address||x.city));
  const decisionReason=b.status==='rejected'?b.rejection_reason:b.correction_reason;
  const [serviceResult,photoResult]=await Promise.all([
   supabaseClient.from('services').select('id,name,description,price').eq('business_id',id).order('name'),
