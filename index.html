@@ -2885,7 +2885,60 @@ function renderHomepageAds(){
   root.append(card);
  });
 }
-function renderCategories(){const root=$('#categories');root.innerHTML='';const collator=new Intl.Collator(qaydaLanguage==='kk'?'kk':qaydaLanguage==='en'?'en':qaydaLanguage==='uz'?'uz':'ru',{sensitivity:'base'});const parents=categories.filter(c=>!c.parent_id).sort((a,b)=>collator.compare(qaydaCategoryName(a),qaydaCategoryName(b)));const children=categories.filter(c=>c.parent_id).sort((a,b)=>collator.compare(qaydaCategoryName(a),qaydaCategoryName(b)));const labels=qaydaLanguage==='kk'?{all:'Барлық санаттар',food:'🍽️',beauty:'💇',fun:'🎡',health:'✚',auto:'🚗',stay:'🛏️',shop:'🛍️',sport:'🏋️',edu:'🎓',legal:'⚖️',finance:'💳',kids:'🧸',travel:'🌴',home:'🏠',event:'🎉',other:'📍'}:qaydaLanguage==='en'?{all:'All categories',food:'🍽️',beauty:'💇',fun:'🎡',health:'✚',auto:'🚗',stay:'🛏️',shop:'🛍️',sport:'🏋️',edu:'🎓',legal:'⚖️',finance:'💳',kids:'🧸',travel:'🌴',home:'🏠',event:'🎉',other:'📍'}:{all:'Все категории',food:'🍽️',beauty:'💇',fun:'🎡',health:'✚',auto:'🚗',stay:'🛏️',shop:'🛍️',sport:'🏋️',edu:'🎓',legal:'⚖️',finance:'💳',kids:'🧸',travel:'🌴',home:'🏠',event:'🎉',other:'📍'};const iconFor=c=>{const n=(c.slug+' '+c.name_ru).toLowerCase();if(/food|еда|питан/.test(n))return '🍽️';if(/beauty|красот|уход/.test(n))return '💇';if(/entertain|развлеч|отдых/.test(n))return '🎡';if(/health|медиц|здоров/.test(n))return '✚';if(/auto|авто|транспорт/.test(n))return '🚗';if(/accommodation|прожив|гостиниц/.test(n))return '🛏️';if(/shop|магазин|покуп/.test(n))return '🛍️';if(/sport|спорт|фитнес/.test(n))return '🏋️';if(/educat|образован|курс/.test(n))return '🎓';if(/legal|юрид|нотари/.test(n))return '⚖️';if(/financ|финанс|банк/.test(n))return '💳';if(/child|детск/.test(n))return '🧸';if(/tour|туризм|путешеств/.test(n))return '🌴';if(/home|дом|бытов/.test(n))return '🏠';if(/event|празд|меропр/.test(n))return '🎉';return '📍'};const addButton=(c,isAll=false)=>{const b=document.createElement('button');b.type='button';b.className='chip'+((isAll?selected==='all':selected===c.id)?' active':'');b.setAttribute('aria-pressed',String(isAll?selected==='all':selected===c.id));const icon=document.createElement('span');icon.className='category-icon';icon.textContent=isAll?'⌕':iconFor(c);const label=document.createElement('span');label.className='category-label';label.textContent=isAll?labels.all:qaydaCategoryName(c);b.append(icon,label);b.onclick=()=>{selected=isAll?'all':c.id;renderCategories();renderBusinesses()};root.append(b)};if(selected!=='all'&&categories.some(c=>c.id===selected&&c.parent_id)){const chosen=categories.find(c=>c.id===selected);const parent=categories.find(c=>c.id===chosen.parent_id);addButton(null,true);[parent,...children.filter(c=>c.parent_id===parent.id)].filter(Boolean).forEach(c=>addButton(c));return}if(selected!=='all')addButton(null,true);parents.forEach(c=>addButton(c));}
+function renderCategories(){
+ const root=$('#categories');root.innerHTML='';
+ const lang=qaydaLanguage==='kk'?'kk':qaydaLanguage==='en'?'en':qaydaLanguage==='uz'?'uz':'ru';
+ const collator=new Intl.Collator(lang,{sensitivity:'base'});
+ const parents=categories.filter(c=>!c.parent_id).sort((a,b)=>collator.compare(qaydaCategoryName(a),qaydaCategoryName(b)));
+ const children=categories.filter(c=>c.parent_id).sort((a,b)=>collator.compare(qaydaCategoryName(a),qaydaCategoryName(b)));
+ const allLabel=lang==='kk'?'Барлық санаттар':lang==='en'?'All categories':lang==='uz'?'Barcha kategoriyalar':'Все категории';
+ const iconFor=c=>{
+  const n=(String(c.slug||'')+' '+String(c.name_ru||'')).toLowerCase();
+  if(/food|еда|питан|кафе|ресторан/.test(n))return '🍽️';
+  if(/beauty|красот|уход|парикмах|барбер/.test(n))return '💇';
+  if(/entertain|развлеч|кино|квест|караоке|боулинг/.test(n))return '🎡';
+  if(/health|медиц|здоров|аптек|стомат/.test(n))return '✚';
+  if(/auto|авто|транспорт|такси|шиномонтаж/.test(n))return '🚗';
+  if(/accommodation|прожив|гостиниц|отел|хостел|саун|баня/.test(n))return '🛏️';
+  if(/shop|магазин|покуп|торгов|супермаркет/.test(n))return '🛍️';
+  if(/sport|спорт|фитнес|бассейн|йога/.test(n))return '🏋️';
+  if(/legal|юрид|нотари|адвокат|юрист/.test(n))return '⚖️';
+  if(/financ|финанс|банк|валют|страх/.test(n))return '💳';
+  if(/child|детск|аниматор/.test(n))return '🧸';
+  if(/tour|туризм|путешеств|экскурс|гид/.test(n))return '🌴';
+  if(/home|дом|бытов|ремонт|строитель|сантех|электрик/.test(n))return '🏠';
+  if(/event|празд|свадьб|ведущ|декорат/.test(n))return '🎉';
+  if(/real-estate|недвиж|риелтор|квартир/.test(n))return '🏢';
+  if(/photo|фото|видео|фотограф/.test(n))return '📷';
+  if(/animal|живот|ветерин|зоомагаз/.test(n))return '🐾';
+  if(/government|государств|обслуживан|справоч/.test(n))return '▤';
+  return '📍';
+ };
+ const addButton=(c,isAll=false)=>{
+  const b=document.createElement('button');b.type='button';
+  b.className='chip'+((isAll?selected==='all':selected===c.id)?' active':'');
+  b.setAttribute('aria-pressed',String(isAll?selected==='all':selected===c.id));
+  const icon=document.createElement('span');icon.className='category-icon';icon.textContent=isAll?'⌕':iconFor(c);
+  const label=document.createElement('span');label.className='category-label';label.textContent=isAll?allLabel:qaydaCategoryName(c);
+  b.append(icon,label);
+  b.onclick=()=>{selected=isAll?'all':c.id;renderCategories();renderBusinesses()};
+  root.append(b);
+ };
+ if(selected!=='all'){
+  const chosen=categories.find(c=>c.id===selected);
+  if(chosen){
+   const parent=chosen.parent_id?categories.find(c=>c.id===chosen.parent_id):chosen;
+   if(parent){
+    addButton(null,true);
+    addButton(parent);
+    children.filter(c=>c.parent_id===parent.id).forEach(c=>addButton(c));
+    return;
+   }
+  }
+ }
+ if(selected!=='all')addButton(null,true);
+ parents.forEach(c=>addButton(c));
+}
 async function openPublicBusiness(b){
  const modal=$('#businessDetailModal'),root=$('#businessDetailContent');
  if(!modal||!root)return;
