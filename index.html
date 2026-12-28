@@ -2946,10 +2946,10 @@ async function openPublicBusiness(b){
  const branches=Array.isArray(b.branches)?b.branches:[];
  const branchIds=branches.map(x=>x.id).filter(Boolean);
  const [serviceResult,hourResult]=await Promise.all([
-  supabaseClient.from('services').select('id,name,description,price').eq('business_id',b.id).order('created_at',{ascending:false}),
+  supabaseClient.from('services').select('id,name,description,price').eq('business_id',b.id).order('name'),
   branchIds.length?supabaseClient.from('branch_working_hours').select('branch_id,day_of_week,is_day_off,is_24_hours,opens_at,closes_at,break_start,break_end').in('branch_id',branchIds).order('day_of_week'):{data:[],error:null}
  ]);
- const services=serviceResult.error?[]:(serviceResult.data||[]);
+ const services=serviceResult.error?[]:qaydaSortByName(serviceResult.data||[],x=>x.name);
  const hours=hourResult.error?[]:(hourResult.data||[]);
  const dayNames=qaydaLanguage==='kk'?['Дүйсенбі','Сейсенбі','Сәрсенбі','Бейсенбі','Жұма','Сенбі','Жексенбі']:qaydaLanguage==='en'?['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']:['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
  const time=v=>String(v||'').slice(0,5);
@@ -3404,6 +3404,7 @@ async function loadPending(){
   if(!page.data||page.data.length<pageSize)break;
  }
  if(!data.length){adminMessage('Заявок на проверку нет.');return}
+ data.splice(0,data.length,...qaydaSortByName(data,b=>b.name));
  const rows=data.map(b=>{
   const br=(b.branches||[])[0];const cat=categories.find(x=>x.id===b.category_id);
   const labels={pending:'Ожидает проверки',needs_changes:'Нужны исправления',rejected:'Отклонена'};
@@ -4453,11 +4454,11 @@ async function openOwnerBusinessEditor(id,items){
  const primary=branches[0]||null;
  const decisionReason=b.status==='rejected'?b.rejection_reason:b.correction_reason;
  const [serviceResult,photoResult]=await Promise.all([
-  supabaseClient.from('services').select('id,name,description,price').eq('business_id',id).order('created_at',{ascending:false}),
+  supabaseClient.from('services').select('id,name,description,price').eq('business_id',id).order('name'),
   supabaseClient.from('business_photos').select('id,storage_path,status,is_primary,created_at,rejection_reason').eq('business_id',id).order('created_at',{ascending:false})
  ]);
  if(serviceResult.error||photoResult.error){root.textContent='Не удалось загрузить разделы карточки: '+(serviceResult.error||photoResult.error).message;return}
- const services=serviceResult.data||[],photos=photoResult.data||[];
+ const services=qaydaSortByName(serviceResult.data||[],x=>x.name),photos=photoResult.data||[];
  const signedPhotos=await Promise.all(photos.map(async p=>{const r=await supabaseClient.storage.from('business-photos').createSignedUrl(p.storage_path,1800);return {...p,signed_url:r.data?.signedUrl||null}}));
  const photoHtml=signedPhotos.map(p=>'<div class="notice" style="margin:7px 0;display:flex;gap:10px;align-items:center">'+(p.signed_url?'<img src="'+safeText(p.signed_url)+'" alt="Фото организации" style="width:76px;height:64px;object-fit:cover;border-radius:8px">':'')+'<div style="flex:1"><b>'+safeText(({pending:'Ожидает проверки',approved:'Одобрено',rejected:'Отклонено'}[p.status]||p.status))+'</b>'+(p.rejection_reason?'<p class="meta">'+safeText(p.rejection_reason)+'</p>':'')+(p.is_primary?'<p class="meta">Главное фото</p>':'')+'</div>'+(p.status==='approved'&&!p.is_primary?'<button class="chip active" data-owner-photo-primary="'+p.id+'">Сделать главным</button>':'')+(p.status==='pending'?'<button class="chip" data-owner-photo-delete="'+p.id+'">Удалить</button>':'')+'</div>').join('')||'<p class="meta">Фотографий пока нет.</p>';
  const branchHtml=branches.map((x,i)=>'<div class="notice" style="margin:7px 0"><b>'+(i===0?'Основной адрес':'Филиал '+(i+1))+'</b><p class="meta">'+safeText(x.city||'Шымкент')+' · '+safeText(x.address)+' · '+safeText(x.phone||'Телефон не указан')+'</p>'+(i>0?'<button class="chip" data-owner-branch-edit="'+x.id+'">Изменить</button> <button class="chip" data-owner-branch-delete="'+x.id+'">Удалить филиал</button>':'')+'</div>').join('');
