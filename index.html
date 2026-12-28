@@ -3155,7 +3155,7 @@ Object.assign(QAYDA_TRANSLATIONS,{
  "Не удалось добавить рекламу:":["Жарнаманы қосу мүмкін болмады:","Could not add advertising:"]
 });
 qaydaInitLanguage();if(!window.supabase){setStatus('Не загрузилась библиотека Supabase. Проверьте интернет и откройте сайт через веб-хостинг.');$('#categories').innerHTML='<span class="meta">Ожидает подключения</span>';$('#cards').innerHTML='<div class="notice">Настройки проекта уже встроены. Для подключения откройте сайт через интернет-хостинг, а не из ZIP-архива.</div>';return}if(!window.QAYDA_CONFIG||!QAYDA_CONFIG.url||!QAYDA_CONFIG.anonKey){setStatus('Не найдены настройки подключения.');return}
-supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();loadPublicFestiveBranding();try{const [cr,br,ar,mr]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,name_uz,parent_id').order('name_ru'),supabaseClient.rpc('qayda_public_catalog'),supabaseClient.rpc('qayda_public_homepage_ads'),supabaseClient.rpc('qayda_public_catalog_filter_data')]);if(cr.error)throw cr.error;if(br.error)throw br.error;if(mr.error)throw mr.error;categories=cr.data||[];businesses=br.data||[];publicServicesByBusiness={};if(businesses.length){const sr=await supabaseClient.from('services').select('business_id,name,description').in('business_id',businesses.map(x=>x.id));if(!sr.error)(sr.data||[]).forEach(x=>{(publicServicesByBusiness[x.business_id]||(publicServicesByBusiness[x.business_id]=[])).push(x)})}publicFilterMeta={};(mr.data||[]).forEach(x=>{publicFilterMeta[x.business_id]=x;const b=businesses.find(y=>y.id===x.business_id);if(b){const byId=Object.fromEntries((x.branches||[]).map(z=>[z.id,z]));b.branches=(b.branches||[]).map(z=>({...z,...(byId[z.id]||{})}))}});homepageAds=ar.error?[]:(ar.data||[]);publicRatings={};if(businesses.length){const rr=await supabaseClient.rpc('qayda_public_rating_summary',{p_business_ids:businesses.map(x=>x.id)});if(!rr.error)(rr.data||[]).forEach(x=>publicRatings[x.business_id]=x)}renderHomepageAds();renderCategories();renderPublicFilters();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';categories.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=qaydaCategoryName(c);sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
+supabaseClient=window.supabase.createClient(QAYDA_CONFIG.url,QAYDA_CONFIG.anonKey);setupOwner();loadPublicFestiveBranding();try{const [cr,br,ar,mr]=await Promise.all([supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,name_uz,parent_id').order('name_ru'),supabaseClient.rpc('qayda_public_catalog'),supabaseClient.rpc('qayda_public_homepage_ads'),supabaseClient.rpc('qayda_public_catalog_filter_data')]);if(cr.error)throw cr.error;if(br.error)throw br.error;if(mr.error)throw mr.error;categories=cr.data||[];businesses=br.data||[];publicServicesByBusiness={};if(businesses.length){const sr=await supabaseClient.from('services').select('business_id,name,description').in('business_id',businesses.map(x=>x.id));if(!sr.error)(sr.data||[]).forEach(x=>{(publicServicesByBusiness[x.business_id]||(publicServicesByBusiness[x.business_id]=[])).push(x)})}publicFilterMeta={};(mr.data||[]).forEach(x=>{publicFilterMeta[x.business_id]=x;const b=businesses.find(y=>y.id===x.business_id);if(b){const byId=Object.fromEntries((x.branches||[]).map(z=>[z.id,z]));b.branches=(b.branches||[]).map(z=>({...z,...(byId[z.id]||{})}))}});homepageAds=ar.error?[]:(ar.data||[]);publicRatings={};if(businesses.length){const rr=await supabaseClient.rpc('qayda_public_rating_summary',{p_business_ids:businesses.map(x=>x.id)});if(!rr.error)(rr.data||[]).forEach(x=>publicRatings[x.business_id]=x)}renderHomepageAds();renderCategories();renderPublicFilters();const sel=$('#bizCategory');if(sel){sel.innerHTML='<option value="">Выберите категорию *</option>';qaydaSortByName(categories,qaydaCategoryName).forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=qaydaCategoryName(c);sel.append(o)})}renderBusinesses();setStatus(`Категорий: ${categories.length}. Активных организаций: ${businesses.length}. Данные загружены из Supabase.`)}catch(e){setStatus('Не удалось загрузить данные: '+(e.message||'ошибка подключения'));$('#cards').innerHTML='<div class="notice">Проверьте Project URL, ключ и правила доступа (RLS) в Supabase.</div>';}}
 let currentTermsDocument=null;
 function qaydaTermsDisplayBody(body){return String(body||'').replace(/\[\[OPERATOR_DATA_START\]\]/g,'').replace(/\[\[OPERATOR_DATA_END\]\]/g,'').trim()}
 async function loadCurrentTerms(){
@@ -3442,7 +3442,8 @@ async function reviewBusiness(id,status,expectedStatus){
  adminMessage('Загружаем категории…');
  const {data,error}=await supabaseClient.from('categories').select('id,name_ru,name_kk,name_en,name_uz,slug,parent_id').order('name_ru');
  if(error){adminMessage('Не удалось загрузить категории: '+safeText(error.message));return}
- const parents=(data||[]).filter(x=>!x.parent_id);
+ const orderedCategories=qaydaSortByName(data||[],qaydaCategoryName);
+ const parents=orderedCategories.filter(x=>!x.parent_id);
  const parentOptions='<option value="">'+(qaydaLanguage==='kk'?'Негізгі санат':qaydaLanguage==='en'?'Parent category':qaydaLanguage==='uz'?'Asosiy kategoriya':'Главная категория')+'</option>'+parents.map(x=>'<option value="'+x.id+'">'+safeText(qaydaCategoryName(x))+'</option>').join('');
  const html='<div style="display:grid;gap:10px"><h3 style="margin:0">Добавить категорию или подкатегорию</h3><input id="newCatRu" placeholder="Название на русском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatKk" placeholder="Название на казахском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatEn" placeholder="Название на английском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatUz" placeholder="Название на узбекском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatSlug" placeholder="slug, например cafes" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><label for="newCatParent" class="meta">Родительская категория</label><select id="newCatParent" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">'+parentOptions+'</select><button class="chip active" id="addCategory">Добавить</button><h3>Существующие категории ('+data.length+')</h3>'+orderedData.map(x=>{const parent=parents.find(p=>p.id===x.parent_id);return '<div class="card"><b>'+(x.parent_id?'↳ ':'')+safeText(qaydaCategoryName(x))+'</b><p class="meta">'+safeText(x.slug)+(parent?' · Родитель: '+safeText(qaydaCategoryName(parent)):' · Главная категория')+'</p><button class="chip" data-editcat="'+x.id+'">Изменить</button> <button class="chip" data-delcat="'+x.id+'">Удалить</button></div>'}).join('')+'</div>';
  adminMessage(html);
@@ -3513,7 +3514,7 @@ async function loadEntrepreneurProfiles(){
  const byUser=new Map(profileRows.map(p=>[p.user_id,p]));
  const ownerIds=[...new Set((businessesResult.data||[]).map(x=>x.owner_id).filter(Boolean))];
  ownerIds.forEach(userId=>{if(!byUser.has(userId))byUser.set(userId,{user_id:userId,show_contact_name:false,show_phone:false,show_email:false})});
- const data=[...byUser.values()].sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0));
+ const data=qaydaSortByName([...byUser.values()],p=>p.contact_name||p.legal_name||p.public_contact_name||p.private_email||p.user_id);
  const rows=data.map(p=>'<article class="card" style="margin:8px 0"><b>'+safeText(p.contact_name||p.legal_name||'Профиль ещё не заполнен')+'</b><p class="meta">'+safeText(p.business_form||'Форма бизнеса не указана')+' · '+(p.updated_at?'Обновлён: '+new Date(p.updated_at).toLocaleString(qaydaDateLocale()):'Профиль не заполнен')+'</p><button class="chip active" data-open-entrepreneur="'+p.user_id+'">Открыть профиль</button></article>').join('');
  adminMessage('<h3>Предприниматели ('+data.length+')</h3>'+(rows||'<p class="meta">Предпринимателей с организациями пока нет.</p>'));
  document.querySelectorAll('[data-open-entrepreneur]').forEach(btn=>btn.onclick=()=>openEntrepreneurProfile(btn.dataset.openEntrepreneur,data));
@@ -3541,7 +3542,7 @@ async function openEntrepreneurProfile(userId,rows){
  '<button class="chip active" id="saveEntrepreneurProfile">Сохранить профиль</button><p id="epStatus" class="meta"></p></div><div class="card" style="margin-top:12px"><h3>Организации предпринимателя</h3><button class="chip active" id="createLinkedBusiness">+ Создать организацию для предпринимателя</button><div id="epBusinesses" class="meta">Загружаем организации…</div></div>');
  $('#backEntrepreneurs').onclick=loadEntrepreneurProfiles;
  $('#createLinkedBusiness').onclick=()=>openAdminBusinessEditor(null,userId,()=>openEntrepreneurProfile(userId,[p]));
- const owned=await supabaseClient.from('businesses').select('id,name,status').eq('owner_id',userId).order('created_at',{ascending:false});
+ const owned=await supabaseClient.from('businesses').select('id,name,status').eq('owner_id',userId).order('name');
  if(owned.error){$('#epBusinesses').textContent='Не удалось загрузить организации: '+owned.error.message;}
  else{
   $('#epBusinesses').innerHTML=(owned.data||[]).map(x=>'<article class="notice" style="margin:7px 0"><b>'+safeText(x.name)+'</b> · '+safeText(qaydaStatusLabel(x.status))+' <button class="chip" data-edit-owned-business="'+x.id+'">Открыть</button></article>').join('')||'<p>У предпринимателя пока нет организаций.</p>';
@@ -3596,7 +3597,7 @@ async function loadAdminDirectory(){
    const haystack=[b.name,b.phone,...branches.flatMap(x=>[x.address,x.city,x.phone])].join(' ').toLowerCase();
    return (status==='all'||b.status===status)&&(!query||haystack.includes(query));
   });
-  const rows=filtered.map(b=>{
+  const rows=qaydaSortByName(filtered,b=>b.name).map(b=>{
    const branches=(b.branches||[]).slice().sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0));
    const br=branches[0]||{};
    return '<article class="card" style="margin:8px 0"><b>'+safeText(b.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(b.status))+' · '+safeText(br.city||'Шымкент')+', '+safeText(br.address||'Адрес не указан')+'</p><p class="meta">Филиалов: '+branches.length+(b.phone?' · Телефон: '+safeText(b.phone):'')+'</p><button class="chip active" data-edit-business="'+b.id+'">Открыть и редактировать</button></article>';
@@ -3622,10 +3623,10 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
    b=r.data;b.branches=(b.branches||[]).sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0));branch=b.branches[0]||null;
    const sr=await supabaseClient.from('services').select('id,name,description,price').eq('business_id',id).order('created_at',{ascending:false});
    if(sr.error){adminMessage('Карточка открыта, но услуги не загрузились: '+safeText(sr.error.message));return}
-   services=sr.data||[];
+   services=qaydaSortByName(sr.data||[],x=>x.name);
   }catch(e){adminMessage('Неожиданная ошибка открытия карточки: '+safeText(e?.message||'попробуйте ещё раз.'));return}
  }
- const categoryOptions='<option value="">Без категории</option>'+categories.map(c=>'<option value="'+c.id+'" '+(b?.category_id===c.id?'selected':'')+'>'+safeText(qaydaCategoryName(c))+'</option>').join('');
+ const categoryOptions='<option value="">Без категории</option>'+qaydaSortByName(categories,qaydaCategoryName).map(c=>'<option value="'+c.id+'" '+(b?.category_id===c.id?'selected':'')+'>'+safeText(qaydaCategoryName(c))+'</option>').join('');
  const html='<div class="card"><button class="chip" id="backAdminDirectory">← К списку</button><h3>'+(b?'Редактирование организации':'Новая организация')+'</h3>'+
  '<label>Название *</label><input id="admBizName" maxlength="120" value="'+safeText(b?.name||'')+'" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+
  '<label>Категория</label><select id="admBizCategory" style="width:100%;padding:12px;border:1px solid #e5ebe8;border-radius:10px;margin:5px 0 10px">'+categoryOptions+'</select>'+
@@ -3973,7 +3974,7 @@ async function loadAdminRatingReports(){
  if(rr.error||bb.error){adminMessage('Не удалось загрузить оценки или организации: '+safeText(rr.error?.message||bb.error?.message));return}
  const ratings=Object.fromEntries((rr.data||[]).map(x=>[x.id,x]));
  const businesses=Object.fromEntries((bb.data||[]).map(x=>[x.id,x.name]));
- const html=reports.map(r=>{
+ const html=qaydaSortByName(reports,r=>businesses[r.business_id]||'Организация').map(r=>{
   const rating=ratings[r.rating_id]||{};
   return '<article class="card" style="margin:10px 0"><b>'+safeText(businesses[r.business_id]||'Организация')+'</b><p>Оценка: <b>'+safeText(rating.score??'—')+'/5</b> · '+(rating.created_at?new Date(rating.created_at).toLocaleString(qaydaDateLocale()):'—')+'</p><p>Причина жалобы: '+safeText(r.reason)+'</p><p class="meta">Получена: '+(r.created_at?new Date(r.created_at).toLocaleString(qaydaDateLocale()):'—')+(rating.is_excluded?' · Оценка уже исключена из рейтинга':'')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip active" data-exclude-rating="'+r.id+'">Исключить оценку</button><button class="chip" data-dismiss-rating="'+r.id+'">Отклонить жалобу</button></div></article>';
  }).join('');
@@ -4216,7 +4217,7 @@ async function loadAdminManagement(){
  adminMessage('Загружаем список администраторов…');
  const {data,error}=await supabaseClient.rpc('qayda_admin_list');
  if(error){adminMessage('Функция управления ещё не установлена. Сначала выполните SQL-файл из GitHub в Supabase SQL Editor. Ошибка: '+safeText(error.message));return}
- const rows=(data||[]).map(a=>'<article class="card" style="margin:10px 0"><b>'+safeText(a.email)+'</b><p class="meta">'+safeText(a.role==='super_admin'?'Главный администратор':a.role==='admin'?'Обычный администратор':a.role)+' · '+(a.is_active?'Активен':'Заблокирован')+'</p><button class="chip active" data-open-admin="'+a.user_id+'">Открыть профиль</button></article>').join('');
+ const rows=qaydaSortByName(data||[],a=>a.email).map(a=>'<article class="card" style="margin:10px 0"><b>'+safeText(a.email)+'</b><p class="meta">'+safeText(a.role==='super_admin'?'Главный администратор':a.role==='admin'?'Обычный администратор':a.role)+' · '+(a.is_active?'Активен':'Заблокирован')+'</p><button class="chip active" data-open-admin="'+a.user_id+'">Открыть профиль</button></article>').join('');
  adminMessage('<div style="display:grid;gap:10px"><h3 style="margin:0">Пригласить нового администратора</h3><input id="inviteAdminName" maxlength="120" placeholder="Имя администратора (необязательно)" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="inviteAdminEmail" type="email" placeholder="Email для приглашения" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><button class="chip active" id="inviteAdminBtn">Отправить приглашение</button><p id="inviteAdminStatus" class="meta">На почту придёт ссылка. Администратор сам установит пароль; вы его не увидите.</p><h3>Назначить уже зарегистрированного пользователя</h3><input id="adminEmailInput" type="email" placeholder="Email зарегистрированного пользователя" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><button class="chip" id="assignAdminBtn">Назначить обычным администратором</button><h3>Текущие администраторы</h3>'+(rows||'<p class="meta">Администраторов пока нет.</p>')+'</div>');
  document.querySelectorAll('[data-open-admin]').forEach(b=>b.onclick=()=>openAdminProfile(b.dataset.openAdmin,data||[]));
  $('#inviteAdminBtn').onclick=async()=>{
@@ -4334,7 +4335,7 @@ async function openAdminProfile(userId, adminRows){
  const root=$('#adminOwnedBusinesses');
  if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
  if(!owned?.length){root.textContent='У этого пользователя пока нет организаций.';return}
- root.innerHTML=owned.map(x=>'<article class="card" style="margin:8px 0"><b>'+safeText(x.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(x.status))+' · Добавлена: '+(x.created_at?new Date(x.created_at).toLocaleDateString(qaydaDateLocale()):'—')+'</p>'+(x.phone?'<p class="meta">Телефон: '+safeText(x.phone)+'</p>':'')+'<button class="chip active" data-admin-profile-business="'+x.id+'">Открыть и редактировать карточку</button></article>').join('');
+ root.innerHTML=qaydaSortByName(owned,x=>x.name).map(x=>'<article class="card" style="margin:8px 0"><b>'+safeText(x.name)+'</b><p class="meta">Статус: '+safeText(qaydaStatusLabel(x.status))+' · Добавлена: '+(x.created_at?new Date(x.created_at).toLocaleDateString(qaydaDateLocale()):'—')+'</p>'+(x.phone?'<p class="meta">Телефон: '+safeText(x.phone)+'</p>':'')+'<button class="chip active" data-admin-profile-business="'+x.id+'">Открыть и редактировать карточку</button></article>').join('');
  root.querySelectorAll('[data-admin-profile-business]').forEach(btn=>btn.onclick=()=>openAdminBusinessEditor(btn.dataset.adminProfileBusiness,null,()=>openAdminProfile(userId,adminRows)));
 }
 async function loadOwnerProfileEditor(){
@@ -4402,7 +4403,7 @@ async function loadOwnerBusinesses(){
   .eq('owner_id',userResult.data.user.id).order('created_at',{ascending:false});
  if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
  if(!data?.length){root.textContent='У вас пока нет добавленных организаций.';return}
- root.innerHTML=data.map(b=>{
+ root.innerHTML=qaydaSortByName(data,b=>b.name).map(b=>{
   const reason=b.status==='rejected'?b.rejection_reason:b.correction_reason;
   const first=(b.branches||[]).slice().sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0))[0];
   const paused=Boolean(b.is_owner_paused);
@@ -4655,7 +4656,7 @@ async function loadAdminHomepageAds(){
  if(businessResult.error)throw businessResult.error;
  if(adsResult.error)throw adsResult.error;
  const businessesList=businessResult.data||[],ads=adsResult.data||[];
- const eligibleBusinesses=businessesList.filter(b=>!b.is_owner_paused);
+ const eligibleBusinesses=qaydaSortByName(businessesList.filter(b=>!b.is_owner_paused),b=>b.name);
  const options=eligibleBusinesses.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('');
  root.innerHTML='<h3>Отдельная реклама на главном экране</h3><p class="meta">Этот раздел доступен главному и обычному администраторам. Обычная реклама в каталоге здесь не размещается.</p>'+
   '<div class="notice" style="display:grid;gap:10px"><label>Организация<select id="homepageAdBusiness" style="width:100%;padding:10px;border:1px solid #e5ebe8;border-radius:10px"><option value="">Выберите активную организацию</option>'+options+'</select></label>'+
