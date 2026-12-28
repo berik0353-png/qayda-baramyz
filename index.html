@@ -3374,17 +3374,17 @@ async function reviewBusiness(id,status,expectedStatus){
 }async function loadAdminCategories(){
  setAdminNav('loadCategories');
  adminMessage('Загружаем категории…');
- const {data,error}=await supabaseClient.from('categories').select('id,name_ru,name_kk,name_en,slug,parent_id').order('name_ru');
+ const {data,error}=await supabaseClient.from('categories').select('id,name_ru,name_kk,name_en,name_uz,slug,parent_id').order('name_ru');
  if(error){adminMessage('Не удалось загрузить категории: '+safeText(error.message));return}
  const parents=(data||[]).filter(x=>!x.parent_id);
  const parentOptions='<option value="">'+(qaydaLanguage==='kk'?'Негізгі санат':qaydaLanguage==='en'?'Parent category':'Главная категория')+'</option>'+parents.map(x=>'<option value="'+x.id+'">'+safeText(qaydaCategoryName(x))+'</option>').join('');
- const html='<div style="display:grid;gap:10px"><h3 style="margin:0">Добавить категорию или подкатегорию</h3><input id="newCatRu" placeholder="Название на русском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatKk" placeholder="Название на казахском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatEn" placeholder="Название на английском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatSlug" placeholder="slug, например cafes" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><label for="newCatParent" class="meta">Родительская категория</label><select id="newCatParent" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">'+parentOptions+'</select><button class="chip active" id="addCategory">Добавить</button><h3>Существующие категории ('+data.length+')</h3>'+data.map(x=>{const parent=parents.find(p=>p.id===x.parent_id);return '<div class="card"><b>'+(x.parent_id?'↳ ':'')+safeText(qaydaCategoryName(x))+'</b><p class="meta">'+safeText(x.slug)+(parent?' · Родитель: '+safeText(qaydaCategoryName(parent)):' · Главная категория')+'</p><button class="chip" data-editcat="'+x.id+'">Изменить</button> <button class="chip" data-delcat="'+x.id+'">Удалить</button></div>'}).join('')+'</div>';
+ const html='<div style="display:grid;gap:10px"><h3 style="margin:0">Добавить категорию или подкатегорию</h3><input id="newCatRu" placeholder="Название на русском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatKk" placeholder="Название на казахском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatEn" placeholder="Название на английском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatUz" placeholder="Название на узбекском" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><input id="newCatSlug" placeholder="slug, например cafes" required style="padding:12px;border:1px solid #e5ebe8;border-radius:10px"><label for="newCatParent" class="meta">Родительская категория</label><select id="newCatParent" style="padding:12px;border:1px solid #e5ebe8;border-radius:10px">'+parentOptions+'</select><button class="chip active" id="addCategory">Добавить</button><h3>Существующие категории ('+data.length+')</h3>'+data.map(x=>{const parent=parents.find(p=>p.id===x.parent_id);return '<div class="card"><b>'+(x.parent_id?'↳ ':'')+safeText(qaydaCategoryName(x))+'</b><p class="meta">'+safeText(x.slug)+(parent?' · Родитель: '+safeText(qaydaCategoryName(parent)):' · Главная категория')+'</p><button class="chip" data-editcat="'+x.id+'">Изменить</button> <button class="chip" data-delcat="'+x.id+'">Удалить</button></div>'}).join('')+'</div>';
  adminMessage(html);
  $('#addCategory').onclick=async()=>{
-  const name_ru=$('#newCatRu').value.trim(),name_kk=$('#newCatKk').value.trim(),name_en=$('#newCatEn').value.trim(),slug=$('#newCatSlug').value.trim(),parent_id=$('#newCatParent').value||null;
-  if(!name_ru||!name_kk||!name_en||!slug){qaydaAlert(qaydaLanguage==='kk'?'Үш тілдегі атаулар мен slug толтырылуы керек.':qaydaLanguage==='en'?'Enter all three names and the slug.':'Заполните названия на трёх языках и slug.');return}
+  const name_ru=$('#newCatRu').value.trim(),name_kk=$('#newCatKk').value.trim(),name_en=$('#newCatEn').value.trim(),name_uz=$('#newCatUz').value.trim(),slug=$('#newCatSlug').value.trim(),parent_id=$('#newCatParent').value||null;
+  if(!name_ru||!name_kk||!name_en||!name_uz||!slug){qaydaAlert(qaydaLanguage==='kk'?'Үш тілдегі атаулар мен slug толтырылуы керек.':qaydaLanguage==='en'?'Enter all three names and the slug.':'Заполните названия на трёх языках и slug.');return}
   try{
-   const created=await supabaseClient.from('categories').insert({name_ru,name_kk,name_en,slug,parent_id}).select('id').maybeSingle();
+   const created=await supabaseClient.from('categories').insert({name_ru,name_kk,name_en,name_uz,slug,parent_id}).select('id').maybeSingle();
    if(created.error||!created.data){qaydaAlert('Не удалось добавить категорию: '+(created.error?.message||'Созданная запись не подтверждена.'));return}
    const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,name_uz,parent_id').order('name_ru');
    if(reloadError){adminMessage('Категория добавлена, но список не обновлён: '+safeText(reloadError.message));return}
@@ -3394,7 +3394,7 @@ async function reviewBusiness(id,status,expectedStatus){
  document.querySelectorAll('[data-editcat]').forEach(b=>b.onclick=async()=>{
   const item=data.find(x=>x.id===b.dataset.editcat);if(!item)return;
   const name_ru=qaydaPrompt('Название категории на русском',item.name_ru||'');if(name_ru===null)return;
-  const name_kk=qaydaPrompt('Название категории на казахском',item.name_kk||'');if(name_kk===null)return;const name_en=qaydaPrompt('Название категории на английском',item.name_en||'');if(name_en===null)return;
+  const name_kk=qaydaPrompt('Название категории на казахском',item.name_kk||'');if(name_kk===null)return;const name_en=qaydaPrompt('Название категории на английском',item.name_en||'');if(name_en===null)return;const name_uz=qaydaPrompt('Название категории на узбекском',item.name_uz||'');if(name_uz===null)return;
   const slug=qaydaPrompt('Системный slug',item.slug||'');if(slug===null)return;
   const children=data.filter(x=>x.parent_id===item.id);
   let parent_id=null;
@@ -3410,9 +3410,9 @@ async function reviewBusiness(id,status,expectedStatus){
    if(parentSlug.trim()&&!chosen){qaydaAlert('Родительская категория с таким slug не найдена. Выберите одну из главных категорий.');return}
    parent_id=chosen?.id||null;
   }
-  if(!name_ru.trim()||!name_kk.trim()||!name_en.trim()||!slug.trim()){qaydaAlert('Все три названия и slug обязательны.');return}
+  if(!name_ru.trim()||!name_kk.trim()||!name_en.trim()||!name_uz.trim()||!slug.trim()){qaydaAlert('Все три названия и slug обязательны.');return}
   try{
-   const {data:updatedCategory,error}=await supabaseClient.from('categories').update({name_ru:name_ru.trim(),name_kk:name_kk.trim(),name_en:name_en.trim(),slug:slug.trim(),parent_id}).eq('id',item.id).select('id').maybeSingle();
+   const {data:updatedCategory,error}=await supabaseClient.from('categories').update({name_ru:name_ru.trim(),name_kk:name_kk.trim(),name_en:name_en.trim(),name_uz:name_uz.trim(),slug:slug.trim(),parent_id}).eq('id',item.id).select('id').maybeSingle();
    if(error||!updatedCategory){qaydaAlert('Не удалось изменить категорию: '+(error?.message||'Категория не найдена или уже изменена.'));return}
    const {data:cr,error:reloadError}=await supabaseClient.from('categories').select('id,slug,name_ru,name_kk,name_en,name_uz,parent_id').order('name_ru');
    if(reloadError){adminMessage('Категория изменена, но список не обновлён: '+safeText(reloadError.message));return}
