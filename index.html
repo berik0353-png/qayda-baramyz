@@ -4385,7 +4385,7 @@ async function loadOwnerBusinesses(){
  const userResult=await supabaseClient.auth.getUser();
  if(userResult.error||!userResult.data?.user){root.textContent='Не удалось проверить аккаунт. Войдите снова.';return}
  const {data,error}=await supabaseClient.from('businesses')
-  .select('id,name,description,phone,promotion_text,status,is_owner_paused,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone,created_at)')
+  .select('id,name,description,phone,promotion_text,status,is_owner_paused,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone,latitude,longitude,created_at)')
   .eq('owner_id',userResult.data.user.id).order('created_at',{ascending:false});
  if(error){root.textContent='Не удалось загрузить организации: '+error.message;return}
  if(!data?.length){root.textContent='У вас пока нет добавленных организаций.';return}
@@ -4425,7 +4425,7 @@ async function refreshOwnerBusinessEditor(id){
  const userResult=await supabaseClient.auth.getUser(),user=userResult.data?.user;
  if(userResult.error||!user){const root=$('#ownerEditor');if(root)root.textContent='Сессия завершена. Войдите снова.';return}
  const {data,error}=await supabaseClient.from('businesses')
-  .select('id,name,description,phone,promotion_text,status,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone,created_at)')
+  .select('id,name,description,phone,promotion_text,status,correction_reason,rejection_reason,reviewed_at,created_at,branches(id,city,address,phone,latitude,longitude,created_at)')
   .eq('id',id).eq('owner_id',user.id).maybeSingle();
  if(error||!data){const root=$('#ownerEditor');if(root)root.textContent='Не удалось обновить карточку организации: '+(error?.message||'запись не найдена или нет доступа.');return}
  await openOwnerBusinessEditor(id,[data]);
