@@ -70,7 +70,7 @@ window.QAYDA_CONFIG = {
 
 </script>
 <script>
-const $=s=>document.querySelector(s);let supabaseClient=null,categories=[],businesses=[],selected='all',publicRatings={};let publicServicesByBusiness={};let homepageAds=[];let publicFilterMeta={};let visitorLocation=null;let activePublicFilters={nearby:false,open:false,roundTheClock:false,rating:false,promotion:false,photos:false};let publicSort='newest',nearbyRadius=5;
+const $=s=>document.querySelector(s);let supabaseClient=null,categories=[],businesses=[],selected='all',publicRatings={};let publicServicesByBusiness={};let homepageAds=[];let publicFilterMeta={};let visitorLocation=null;let activePublicFilters={nearby:false,open:false,roundTheClock:false,rating:false,promotion:false,photos:false};let publicSort='name',nearbyRadius=5;
 const QAYDA_TRANSLATIONS={
   "Реклама на главном экране": [
     "Басты беттегі жарнама",
@@ -3546,7 +3546,7 @@ async function openEntrepreneurProfile(userId,rows){
  const owned=await supabaseClient.from('businesses').select('id,name,status').eq('owner_id',userId).order('name');
  if(owned.error){$('#epBusinesses').textContent='Не удалось загрузить организации: '+owned.error.message;}
  else{
-  $('#epBusinesses').innerHTML=(owned.data||[]).map(x=>'<article class="notice" style="margin:7px 0"><b>'+safeText(x.name)+'</b> · '+safeText(qaydaStatusLabel(x.status))+' <button class="chip" data-edit-owned-business="'+x.id+'">Открыть</button></article>').join('')||'<p>У предпринимателя пока нет организаций.</p>';
+  $('#epBusinesses').innerHTML=qaydaSortByName(owned.data||[],x=>x.name).map(x=>'<article class="notice" style="margin:7px 0"><b>'+safeText(x.name)+'</b> · '+safeText(qaydaStatusLabel(x.status))+' <button class="chip" data-edit-owned-business="'+x.id+'">Открыть</button></article>').join('')||'<p>У предпринимателя пока нет организаций.</p>';
   document.querySelectorAll('[data-edit-owned-business]').forEach(btn=>btn.onclick=()=>openAdminBusinessEditor(btn.dataset.editOwnedBusiness,null,()=>openEntrepreneurProfile(userId,[p])));
  }
  $('#saveEntrepreneurProfile').onclick=async()=>{
@@ -3621,7 +3621,7 @@ async function openAdminBusinessEditor(id,ownerId=null,returnTo=null){
     .select('id,name,description,phone,category_id,status,owner_id,promotion_text,correction_reason,rejection_reason,branches(id,city,address,phone,created_at)')
     .eq('id',id).single();
    if(r.error){adminMessage('Не удалось открыть карточку: '+safeText(r.error.message));return}
-   b=r.data;b.branches=(b.branches||[]).sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0));branch=b.branches[0]||null;
+   b=r.data;b.branches=(b.branches||[]).sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0));const mainBranch=b.branches[0]||null;b.branches.splice(1,b.branches.length-1,...qaydaSortByName(b.branches.slice(1),x=>x.address||x.city));branch=mainBranch;
    const sr=await supabaseClient.from('services').select('id,name,description,price').eq('business_id',id).order('created_at',{ascending:false});
    if(sr.error){adminMessage('Карточка открыта, но услуги не загрузились: '+safeText(sr.error.message));return}
    services=qaydaSortByName(sr.data||[],x=>x.name);
@@ -3869,7 +3869,7 @@ async function loadAdminPhotos(){
  const renderPhotos=()=>{
   const query=($('#adminPhotoSearch')?.value||'').trim().toLowerCase();
   const statusFilter=$('#adminPhotoStatus')?.value||'all';
-  const filtered=photoRows.filter(p=>(statusFilter==='all'||p.status===statusFilter)&&(!query||String(p.business_name||'').toLowerCase().includes(query)||String(p.storage_path||'').toLowerCase().includes(query)||String(p.id||'').toLowerCase().includes(query)));
+  const filtered=qaydaSortByName(photoRows.filter(p=>(statusFilter==='all'||p.status===statusFilter)&&(!query||String(p.business_name||'').toLowerCase().includes(query)||String(p.storage_path||'').toLowerCase().includes(query)||String(p.id||'').toLowerCase().includes(query))),p=>p.business_name);
   const cards=filtered.map(p=>{
    const statusLabel={pending:'Ожидает проверки',approved:'Одобрено',rejected:'Скрыто / отклонено'}[p.status]||p.status;
    let actions='';
