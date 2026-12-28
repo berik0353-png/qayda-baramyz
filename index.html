@@ -2967,13 +2967,24 @@ async function openPublicBusiness(b){
  const publicContactName=String(b.public_contact_name||'').trim(),publicContactPhone=String(b.public_contact_phone||'').trim(),publicContactEmail=String(b.public_contact_email||'').trim();
  const publicContactHtml=(publicContactName||publicContactPhone||publicContactEmail)?'<section class="notice" style="margin:10px 0"><h3>Контакты для посетителей</h3>'+(publicContactName?'<p><b>Контактное лицо:</b> '+safeText(publicContactName)+'</p>':'')+(publicContactPhone?'<p><b>Телефон:</b> <a class="phone" href="tel:'+safeText(publicContactPhone.replace(/[^0-9+]/g,''))+'">'+safeText(publicContactPhone)+'</a></p>':'')+(publicContactEmail?'<p><b>Почта:</b> <a class="phone" href="mailto:'+safeText(publicContactEmail)+'">'+safeText(publicContactEmail)+'</a></p>':'')+'</section>':'';
  const category=categories.find(x=>x.id===b.category_id);
+ const promotion=String(publicFilterMeta[b.id]?.promotion_text||'').trim();
  const serviceHtml=services.length?'<section style="margin:12px 0"><h3>Услуги и товары</h3>'+services.map(x=>'<article class="notice" style="margin:7px 0"><b>'+safeText(x.name)+'</b>'+(x.price!==null&&x.price!==undefined?' · '+safeText(Number(x.price).toLocaleString(qaydaLanguage==='en'?'en-US':qaydaLanguage==='kk'?'kk-KZ':'ru-RU'))+' ₸':'')+(x.description?'<p class="meta">'+safeText(x.description)+'</p>':'')+'</article>').join('')+'</section>':'';
- const firstAddress=branches[0]?.address||'';
- root.innerHTML='<div style="padding-top:28px"><p class="tag">'+safeText(category?qaydaCategoryName(category):'Организация')+'</p><h2 id="businessDetailTitle">'+safeText(b.name||'')+'</h2>'+
+ root.innerHTML='<div style="padding-top:28px">'+
+ (b.cover_photo_path?'<img id="businessDetailCover" alt="Фото '+safeText(b.name||'организации')+'" style="display:block;width:100%;max-height:320px;object-fit:cover;border-radius:14px;margin:0 0 14px" loading="lazy">':'')+
+ '<p class="tag">'+safeText(category?qaydaCategoryName(category):'Организация')+'</p><h2 id="businessDetailTitle">'+safeText(b.name||'')+'</h2>'+
+ (promotion?'<section class="notice" style="margin:10px 0;border-left:4px solid #f59e0b"><b>Акция</b><p style="white-space:pre-wrap;margin:6px 0 0">'+safeText(promotion)+'</p></section>':'')+
  (b.description?'<h3>Описание</h3><p class="desc" style="white-space:pre-wrap">'+safeText(b.description)+'</p>':'')+
  (phone?'<p><b>Телефон:</b> <a class="phone" href="tel:'+safeText(phoneHref)+'">'+safeText(phone)+'</a></p>':'')+publicContactHtml+serviceHtml+
  (addresses?'<h3>Адреса</h3>'+addresses:'<p class="meta">Адрес пока не указан.</p>')+
  '<button type="button" class="chip" id="businessDetailDone">Закрыть</button></div>';
+ if(b.cover_photo_path){
+  const cover=$('#businessDetailCover');
+  supabaseClient.storage.from('business-photos').createSignedUrl(b.cover_photo_path,3600).then(({data,error})=>{
+   if(!cover?.isConnected)return;
+   if(error||!data?.signedUrl){cover.remove();return}
+   cover.src=data.signedUrl;
+  }).catch(()=>{if(cover?.isConnected)cover.remove()});
+ }
  $('#businessDetailDone').onclick=()=>{modal.style.display='none'};
 }
 function qaydaDistanceKm(a,b,c,d){
