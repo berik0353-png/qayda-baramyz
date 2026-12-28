@@ -2943,7 +2943,10 @@ async function openPublicBusiness(b){
  const modal=$('#businessDetailModal'),root=$('#businessDetailContent');
  if(!modal||!root)return;
  modal.style.display='flex';root.innerHTML='<div class="notice">Загружаем информацию об организации…</div>';
- const branches=Array.isArray(b.branches)?b.branches:[];
+ const branches=Array.isArray(b.branches)?b.branches.slice():[];
+ branches.sort((x,y)=>new Date(x.created_at||0)-new Date(y.created_at||0));
+ const mainBranch=branches[0]||null;
+ branches.splice(1,branches.length-1,...qaydaSortByName(branches.slice(1),x=>x.address||x.city));
  const branchIds=branches.map(x=>x.id).filter(Boolean);
  const [serviceResult,hourResult]=await Promise.all([
   supabaseClient.from('services').select('id,name,description,price').eq('business_id',b.id).order('name'),
